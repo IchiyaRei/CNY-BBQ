@@ -1,0 +1,214 @@
+import React, { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import {
+  Box, Container, Typography, TextField, Button, Paper, Alert, Divider, CircularProgress, Stack,
+} from '@mui/material';
+import QuantityStepper from '../components/QuantityStepper.jsx';
+import { MENU, MENU_BY_ID } from '../data/menu.js';
+import { EVENT } from '../data/event.js';
+import { useCart } from '../lib/cart.jsx';
+import { postJSON } from '../lib/api.js';
+import { getMyOrders, saveMyOrder } from '../lib/storage.js';
+
+const EMPTY_FORM = { name: '', email: '', phone: '', notes: '', website: '' };
+
+function ItemLines({ items }) {
+  return MENU.filter((m) => items[m.id]).map((m) => (
+    <Typography key={m.id} variant="body2">
+      {items[m.id]} × {m.name}
+    </Typography>
+  ));
+}
+
+function OrderRow({ item, qty, onChange }) {
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: '72px 1fr', sm: '120px 1fr auto' },
+        alignItems: 'center',
+        gap: 2,
+        py: 1.5,
+      }}
+    >
+      <Box
+        component={RouterLink}
+        to={`/menu/${item.id}`}
+        sx={{ bgcolor: '#0b0b0b', borderRadius: 1.5, overflow: 'hidden', height: { xs: 48, sm: 56 }, display: 'flex', alignItems: 'center' }}
+      >
+        <Box component="img" src={item.image} alt={item.name} loading="lazy" sx={{ width: '100%', display: 'block' }} />
+      </Box>
+      <Box>
+        <Typography fontWeight={600}>{item.name}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {item.onStick}
+          {item.limitedTotal ? ` · Limited (${item.limitedTotal} sticks total)` : ''}
+        </Typography>
+      </Box>
+      <Box sx={{ gridColumn: { xs: '2', sm: 'auto' } }}>
+        <QuantityStepper value={qty} max={item.maxPerGuest} onChange={onChange} label={item.name} />
+      </Box>
+    </Box>
+  );
+}
+
+export default function Order() {
+  const { items, setQty, totalSticks, clear } = useCart();
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [status, setStatus] = useState({ state: 'idle', error: '' });
+  const [confirmed, setConfirmed] = useState(null);
+  const [myOrders, setMyOrders] = useState(getMyOrders);
+
+  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!form.name.trim()) return setStatus({ state: 'error', error: 'Please enter your name.' });
+    if (totalSticks === 0) return setStatus({ state: 'error', error: 'Please add at least one skewer.' });
+
+    setStatus({ state: 'sending', error: '' });
+    const result = await postJSON('/api/order', { ...form, items });
+    if (!result.ok) return setStatus({ state: 'error', error: result.error });
+
+    const record = {
+      orderId: result.orderId,
+      name: form.name.trim(),
+      items: { ...items },
+      totalSticks,
+      at: new Date().toISOString(),
+    };
+    saveMyOrder(record);
+    setMyOrders(getMyOrders());
+    setConfirmed({ ...record, emailed: Boolean(result.emailed), saved: Boolean(result.saved) });
+    clear();
+    setForm(EMPTY_FORM);
+    setStatus({ state: 'idle', error: '' });
+    window.scrollTo(0, 0);
+  };
+
+  if (confirmed) {
+    return (
+      <Container maxWidth="sm" sx={{ py: 6 }}>
+        <Paper sx={{ p: 4, textAlign: 'center', border: '1px solid', borderColor: 'secondary.main' }}>
+          <Typography variant="h3" color="secondary.main" gutterBottom>
+            谢谢! Order received
+          </Typography>
+          <Typography sx={{ mb: 1 }}>
+            Thanks {confirmed.name}! Your order ID is <b>{confirmed.orderId}</b>.
+          </Typography>
+          <Alert severity="success" sx={{ mb: 2, textAlign: 'left' }}>
+            {confirmed.emailed
+              ? 'Your order has been emailed to the host.'
+              : 'Your order has been saved and the host will see it.'}
+          </Alert>
+          <Box sx={{ textAlign: 'left', display: 'inline-block', mb: 2 }}>
+            <ItemLines items={confirmed.items} />
+            <Typography variant="body2" fontWeight={700} sx={{ mt: 1 }}>
+              Total: {confirmed.totalSticks} sticks
+            </Typography>
+          </Box>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            Need to change something? Send a message on the contact page with your order ID.
+          </Typography>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} justifyContent="center">
+            <Button variant="contained" onClick={() => setConfirmed(null)}>
+              Place another order
+            </Button>
+            <Button component={RouterLink} to="/contact" variant="outlined" color="secondary">
+              Contact the host
+            </Button>
+          </Stack>
+        </Paper>
+      </Container>
+    );
+  }
+
+  return (
+    <Container maxWidth="md" sx={{ py: 5 }}>
+      <Typography variant="h2" gutterBottom>
+        Place your order
+      </Typography>
+      <Typography color="text.secondary" sx={{ mb: 3 }}>
+        {EVENT.orderNote}
+      </Typography>
+
+      <Box component="form" onSubmit={handleSubmit} noValidate>
+        <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
+          <Typography variant="h4" gutterBottom>
+            1. Choose your skewers
+          </Typography>
+          {MENU.map((item, i) => (
+            <React.Fragment key={item.id}>
+              {i > 0 && <Divider />}
+              <OrderRow item={item} qty={items[item.id] || 0} onChange={(q) => setQty(item.id, q)} />
+            </React.Fragment>
+          ))}
+          <Divider sx={{ mb: 2 }} />
+          <Typography variant="h6" textAlign="right">
+            Total: {totalSticks} {totalSticks === 1 ? 'stick' : 'sticks'}
+          </Typography>
+        </Paper>
+
+        <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
+          <Typography variant="h4" gutterBottom>
+            2. Your details
+          </Typography>
+          <TextField fullWidth label="Your name" name="name" value={form.name} onChange={handleChange} required margin="normal" autoComplete="name" inputProps={{ maxLength: 80 }} />
+          <TextField fullWidth label="Contact number (optional)" name="phone" type="tel" value={form.phone} onChange={handleChange} margin="normal" autoComplete="tel" inputProps={{ maxLength: 30 }} />
+          <TextField fullWidth label="Email (optional)" name="email" type="email" value={form.email} onChange={handleChange} margin="normal" autoComplete="email" inputProps={{ maxLength: 120 }} />
+          <TextField
+            fullWidth
+            label="Notes: allergies, no spice, arriving late..."
+            name="notes"
+            value={form.notes}
+            onChange={handleChange}
+            multiline
+            rows={3}
+            margin="normal"
+            inputProps={{ maxLength: 1000 }}
+          />
+          {/* Hidden from people; bots fill it in and get ignored */}
+          <Box sx={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }} aria-hidden="true">
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" value={form.website} onChange={handleChange} />
+          </Box>
+        </Paper>
+
+        {status.state === 'error' && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {status.error}
+          </Alert>
+        )}
+
+        <Button
+          type="submit"
+          variant="contained"
+          size="large"
+          fullWidth
+          disabled={status.state === 'sending'}
+          startIcon={status.state === 'sending' ? <CircularProgress size={18} color="inherit" /> : null}
+        >
+          {status.state === 'sending' ? 'Sending your order...' : `Send my order (${totalSticks} sticks)`}
+        </Button>
+      </Box>
+
+      {myOrders.length > 0 && (
+        <Box sx={{ mt: 6 }}>
+          <Typography variant="h4" gutterBottom>
+            Orders sent from this device
+          </Typography>
+          {myOrders.map((o) => (
+            <Paper key={o.orderId} sx={{ p: 2, mb: 1.5 }}>
+              <Typography fontWeight={700}>
+                {o.orderId} · {o.name} · {o.totalSticks} sticks
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                {new Date(o.at).toLocaleString('en-SG')}
+              </Typography>
+              <ItemLines items={Object.fromEntries(Object.entries(o.items || {}).filter(([id]) => MENU_BY_ID[id]))} />
+            </Paper>
+          ))}
+        </Box>
+      )}
+    </Container>
+  );
+}

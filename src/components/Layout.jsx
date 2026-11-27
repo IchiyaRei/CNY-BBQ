@@ -1,0 +1,77 @@
+import React from 'react';
+import { Link as RouterLink, NavLink } from 'react-router-dom';
+import { AppBar, Toolbar, Box, Button, Badge, Container, Typography, Link } from '@mui/material';
+import { useCart } from '../lib/cart.jsx';
+import { EVENT } from '../data/event.js';
+
+function NavButton({ to, children }) {
+  return (
+    <Button
+      component={NavLink}
+      to={to}
+      end
+      color="inherit"
+      sx={{
+        px: { xs: 1, sm: 1.5 },
+        minWidth: 0,
+        opacity: 0.85,
+        '&.active': { opacity: 1, color: 'secondary.main' },
+      }}
+    >
+      {children}
+    </Button>
+  );
+}
+
+export default function Layout({ children }) {
+  const { totalSticks } = useCart();
+
+  return (
+    <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <AppBar
+        position="sticky"
+        elevation={0}
+        sx={{
+          bgcolor: 'rgba(20, 10, 10, 0.92)',
+          backdropFilter: 'blur(8px)',
+          borderBottom: '1px solid',
+          borderColor: 'divider',
+        }}
+      >
+        <Toolbar sx={{ gap: 1 }}>
+          <Typography
+            component={RouterLink}
+            to="/"
+            sx={{ color: 'secondary.main', textDecoration: 'none', fontWeight: 700, fontSize: { xs: 16, sm: 18 }, mr: 'auto' }}
+          >
+            福 {EVENT.title}
+          </Typography>
+          <NavButton to="/">Menu</NavButton>
+          <NavButton to="/order">
+            <Badge badgeContent={totalSticks} color="primary" max={99}>
+              <Box component="span" sx={{ pr: totalSticks ? 1.2 : 0 }}>
+                Order
+              </Box>
+            </Badge>
+          </NavButton>
+          <NavButton to="/contact">Contact</NavButton>
+        </Toolbar>
+      </AppBar>
+
+      <Box component="main" sx={{ flex: 1 }}>
+        {children}
+      </Box>
+
+      <Box component="footer" sx={{ borderTop: '1px solid', borderColor: 'divider', py: 3, mt: 6 }}>
+        <Container sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+          <Typography variant="body2" color="text.secondary">
+            新年快乐 · Happy Chinese New Year from {EVENT.host}
+          </Typography>
+          <Link component={RouterLink} to="/admin" variant="body2" color="text.secondary" underline="hover">
+            Host login
+          </Link>
+        </Container>
+      </Box>
+    </Box>
+  );
+}
