@@ -76,7 +76,7 @@ export const MENU = [
     alt: '韩牛串',
     category: 'Beef',
     image: '/images/hanwoo-beef.jpg',
-    onStick: '3 cubes of Korean Hanwoo beef',
+    onStick: '3 slices of Korean Hanwoo beef',
     seasoning: 'Salt and pepper, with wasabi on the side',
     description:
       'Premium, richly marbled Korean beef, seared hot and fast so the outside caramelises and the inside stays pink.',
@@ -91,7 +91,7 @@ export const MENU = [
     alt: 'Kao chuan · 孜然牛肉串',
     category: 'Beef',
     image: '/images/cumin-beef.jpg',
-    onStick: '5 to 6 small Angus beef cubes',
+    onStick: '4 to 5 Angus beef slices',
     seasoning: 'Cumin, chilli flakes, salt and sesame',
     description:
       'Chinese street-style kao chuan. Small cubes of Angus beef coated in toasted cumin and chilli, smoky and a little spicy.',
@@ -102,11 +102,11 @@ export const MENU = [
   },
   {
     id: 'black-pork',
-    name: 'Black pork collar',
+    name: 'Black pork',
     alt: 'Tontoro-style · 黑猪肉串',
     category: 'Pork',
     image: '/images/black-pork.jpg',
-    onStick: '2 to 3 folded slices of black pork collar or belly',
+    onStick: '2 to 3 slices of black pork collar or belly',
     seasoning: 'Salt and pepper, with yuzu kosho on the side',
     description:
       'Black pork folded onto the stick and grilled until the fat turns crisp and golden. Bouncy, juicy and full of flavour.',
