@@ -88,13 +88,13 @@ export const MENU = [
   {
     id: 'cumin-beef',
     name: 'Cumin beef',
-    alt: 'Kao chuan · 孜然牛肉串',
+    alt: '烤串  · 孜然牛肉串',
     category: 'Beef',
     image: '/images/cumin-beef.jpg',
     onStick: '4 to 5 Angus beef slices',
     seasoning: 'Cumin, chilli flakes, salt and sesame',
     description:
-      'Chinese street-style kao chuan. Small cubes of Angus beef coated in toasted cumin and chilli, smoky and a little spicy.',
+      'Chinese street-style 烤串. Small cubes of Angus beef coated in toasted cumin and chilli, smoky and a little spicy.',
     tags: ['Spicy'],
     piecesPerStick: 6,
     pieceLabel: 'beef cubes',
