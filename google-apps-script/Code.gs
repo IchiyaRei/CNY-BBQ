@@ -255,3 +255,7 @@ function safe_(value) {
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
+
+function authorizeDrive() {
+  DriveApp.getRootFolder();
+}
