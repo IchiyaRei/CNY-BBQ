@@ -11,7 +11,7 @@ export default function NotFound() {
       <Typography color="text.secondary" sx={{ mb: 3 }}>
         This skewer must have fallen off the grill.
       </Typography>
-      <Button component={RouterLink} to="/" variant="contained">
+      <Button component={RouterLink} to="/menu" variant="contained">
         Back to the menu
       </Button>
     </Container>

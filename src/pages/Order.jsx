@@ -4,7 +4,8 @@ import {
   Box, Container, Typography, TextField, Button, Paper, Alert, Divider, CircularProgress, Stack,
 } from '@mui/material';
 import QuantityStepper from '../components/QuantityStepper.jsx';
-import { MENU, MENU_BY_ID, FOOD, DRINKS, countByType, describeCounts } from '../data/menu.js';
+import { countByType, describeCounts } from '../data/menu.js';
+import { useMenu } from '../lib/menu.jsx';
 import { EVENT } from '../data/event.js';
 import { useCart } from '../lib/cart.jsx';
 import { postJSON } from '../lib/api.js';
@@ -13,14 +14,19 @@ import { getMyOrders, saveMyOrder } from '../lib/storage.js';
 const EMPTY_FORM = { name: '', email: '', phone: '', notes: '', website: '' };
 
 function ItemLines({ items }) {
-  return MENU.filter((m) => items[m.id]).map((m) => (
-    <Typography key={m.id} variant="body2">
-      {items[m.id]} × {m.name}
+  const { MENU, BY_ID } = useMenu();
+  const known = MENU.filter((m) => items[m.id]).map((m) => [m.id, m.name]);
+  const removed = Object.keys(items).filter((id) => !BY_ID[id]).map((id) => [id, `${id} (no longer on the menu)`]);
+  return [...known, ...removed].map(([id, name]) => (
+    <Typography key={id} variant="body2">
+      {items[id]} × {name}
     </Typography>
   ));
 }
 
 function OrderRow({ item, qty, max, onChange }) {
+  const { leftOf } = useMenu();
+  const left = leftOf(item.id);
   return (
     <Box
       sx={{
@@ -35,7 +41,7 @@ function OrderRow({ item, qty, max, onChange }) {
         component={RouterLink}
         to={`/menu/${item.id}`}
         sx={{
-          bgcolor: '#000', borderRadius: 1.5, overflow: 'hidden', height: item.type === 'drink' ? { xs: 72, sm: 84 } : { xs: 48, sm: 56 },
+          bgcolor: item.type === 'drink' ? '#fff' : '#000', borderRadius: 1.5, overflow: 'hidden', height: item.type === 'drink' ? { xs: 72, sm: 84 } : { xs: 48, sm: 56 },
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}
       >
@@ -45,7 +51,8 @@ function OrderRow({ item, qty, max, onChange }) {
             src={item.image}
             alt={item.name}
             loading="lazy"
-            sx={item.type === 'drink' ? { height: '90%', width: 'auto', display: 'block' } : { width: '100%', display: 'block' }}
+            referrerPolicy="no-referrer"
+            sx={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
           />
         ) : (
           <Typography variant="caption" color="text.secondary">No photo</Typography>
@@ -55,8 +62,8 @@ function OrderRow({ item, qty, max, onChange }) {
         <Typography fontWeight={600}>{item.name}</Typography>
         <Typography variant="body2" color="text.secondary">
           {item.onStick}
-          {item.limitedTotal ? ` · Limited (${item.limitedTotal} sticks total)` : ''}
-          {max === 0 ? ' · Not available' : ` · Max ${max}`}
+          {item.maxPerOrder === 0 ? ' · Not available' : left === 0 ? ' · Sold out' : ` · Max ${max}`}
+          {left !== null && left > 0 ? ` · ${left} left` : ''}
         </Typography>
       </Box>
       <Box sx={{ gridColumn: { xs: '2', sm: 'auto' } }}>
@@ -67,8 +74,9 @@ function OrderRow({ item, qty, max, onChange }) {
 }
 
 export default function Order() {
-  const { items, setQty, totalSticks, clear, limitOf } = useCart();
-  const counts = countByType(items);
+  const { items, setQty, totalSticks, clear } = useCart();
+  const { FOOD, DRINKS, BY_ID, maxFor, reload } = useMenu();
+  const counts = countByType(items, BY_ID);
   const [form, setForm] = useState(EMPTY_FORM);
   const [status, setStatus] = useState({ state: 'idle', error: '' });
   const [confirmed, setConfirmed] = useState(null);
@@ -83,7 +91,11 @@ export default function Order() {
 
     setStatus({ state: 'sending', error: '' });
     const result = await postJSON('/api/order', { ...form, items });
-    if (!result.ok) return setStatus({ state: 'error', error: result.error });
+    if (!result.ok) {
+      if (result.refreshMenu) reload(); // update stock left so the form shows what's still available
+      return setStatus({ state: 'error', error: result.error });
+    }
+    reload();
 
     const record = {
       orderId: result.orderId,
@@ -156,7 +168,7 @@ export default function Order() {
           {FOOD.map((item, i) => (
             <React.Fragment key={item.id}>
               {i > 0 && <Divider />}
-              <OrderRow item={item} qty={items[item.id] || 0} max={limitOf(item)} onChange={(q) => setQty(item.id, q)} />
+              <OrderRow item={item} qty={items[item.id] || 0} max={maxFor(item)} onChange={(q) => setQty(item.id, q)} />
             </React.Fragment>
           ))}
         </Paper>
@@ -168,7 +180,7 @@ export default function Order() {
           {DRINKS.map((item, i) => (
             <React.Fragment key={item.id}>
               {i > 0 && <Divider />}
-              <OrderRow item={item} qty={items[item.id] || 0} max={limitOf(item)} onChange={(q) => setQty(item.id, q)} />
+              <OrderRow item={item} qty={items[item.id] || 0} max={maxFor(item)} onChange={(q) => setQty(item.id, q)} />
             </React.Fragment>
           ))}
           <Divider sx={{ mb: 2 }} />
@@ -232,7 +244,7 @@ export default function Order() {
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 {new Date(o.at).toLocaleString('en-SG')}
               </Typography>
-              <ItemLines items={Object.fromEntries(Object.entries(o.items || {}).filter(([id]) => MENU_BY_ID[id]))} />
+              <ItemLines items={o.items || {}} />
             </Paper>
           ))}
         </Box>

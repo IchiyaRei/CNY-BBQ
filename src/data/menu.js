@@ -1,69 +1,88 @@
-// ============================== ORDER LIMITS ==============================
-// The most of one item a guest can put in a single order.
+// =============================== THE MENU ===============================
+// Since the admin page can add, edit and delete items, the live menu is kept in
+// the Google Sheet ("Menu" tab). The items below are only the STARTING menu:
+// they are copied into the sheet automatically the first time the site runs
+// (when the Menu tab is empty), and shown if the sheet can't be reached.
+// After that, change things on the website: Host login > Menu items.
 //
-// Easiest: change them on the website itself (Host login > Order limits). Those are
-// saved in the Google Sheet ("Limits" tab) and override the numbers below straight away,
-// no code change or redeploy needed.
-//
-// The numbers below are only the starting values, used for any item with no limit set
-// on the website. 0 = item not available.
-export const DEFAULT_MAX_PER_ORDER = 6;   // used for any item not listed below
+// To start over from this file: delete every row of the Menu tab (keep it empty)
+// and reload the website.
 
-export const STARTING_LIMITS = {
-  'chicken-thigh': 6,
-  'chicken-pepper': 6,
-  'prawn': 6,
-  'pork-asparagus': 6,
-  'hanwoo-beef': 4,
-  'cumin-beef': 6,
-  'black-pork': 6,
-  'chicken-skin': 6,
-  'quail-eggs': 3,
-  'king-oyster': 6,
-  'cocktail-sausages': 6,
-  'coke-light': 4,
-  'pokka-green-tea': 4,
-  'yeos-green-tea': 4,
-  'pokka-lemon-tea': 4,
-  'yeos-lemon-tea': 4,
-  'qoo-white-grape': 4,
-  'tiger-citrus': 4,
-};
-// ==========================================================================
+// Most of one item a guest can put in a single order (0 = not available)
+export const DEFAULT_MAX_PER_ORDER = 10;
+export const STARTING_LIMITS = { 'quail-eggs': 4 }; // items not listed use DEFAULT_MAX_PER_ORDER
 
-// The menu. Used by both the website and the /api functions (to check orders),
-// so keep this file plain JavaScript with no imports.
-//
-// Edit names, descriptions and limits here. `id` must stay unique and should not
-// change once orders come in (orders are stored by id).
-//   piecesPerStick / pieceLabel  -> used by the admin prep list ("Quail eggs: 25 sticks = 100 eggs")
-//   limitedTotal                 -> optional, shown to guests as "Limited: N sticks"
-//   type                         -> 'food' (Food page, counted in sticks) or 'drink' (Drinks page)
-//   image: null                  -> shows a "photo coming soon" panel
+// Total stock for the whole event, shared by all orders. Not listed = not tracked (unlimited).
+export const STARTING_STOCK = { 'quail-eggs': 25 };
 
-// Food categories (filter chips on the Food page). Drinks have their own page.
-export const CATEGORIES = ['Chicken', 'Seafood', 'Beef', 'Pork', 'Veg & others'];
+// Fields every item has (also the columns of the Menu tab):
+//   id            unique, never change it once orders come in (orders are stored by id)
+//   type          'food' (Food page, counted in sticks) or 'drink' (Drinks page)
+//   category      e.g. Chicken / Seafood / Beef / Pork / Veg & others / Drinks
+//   name          English name (Title Case)          zh / ja  Chinese / Japanese names (optional)
+//   description   shown on the item's page
+//   onStick       "On the stick" for food, "Size" for drinks
+//   seasoning     "Seasoning" for food, "Serving" for drinks
+//   tags          small labels, e.g. Spicy, Lucky, 18+
+//   piecesPerStick / pieceLabel   for the admin prep list ("25 sticks = 100 quail eggs")
+//   maxPerOrder   most per order         stock   total for the event (blank = unlimited)
+//   image         photo address          sort    position on the menu (smaller = earlier)
 
-export const MENU = [
+
+const STARTING_ITEMS = [
   {
     id: 'chicken-thigh',
-    name: 'Chicken thigh',
-    alt: 'Momo · 鸡腿肉串',
+    name: 'Yakitori Chicken Thigh',
+    zh: '日式鸡腿肉串',
+    ja: 'Momo',
     type: 'food',
     category: 'Chicken',
     image: '/images/chicken-thigh.jpg',
     onStick: '3 to 4 skin-on chicken thigh cubes',
     seasoning: 'Salt, or glazed with sweet soy tare',
     description:
-      'The yakitori classic. Juicy skin-on thigh, grilled over high heat until the skin crisps and the edges char.',
+      'The Japanese yakitori classic. Juicy skin-on thigh, grilled over high heat until the skin crisps and the edges char.',
     tags: [],
     piecesPerStick: 4,
     pieceLabel: 'thigh cubes',
   },
   {
+    id: 'cumin-chicken',
+    name: 'Cumin Chicken Thigh',
+    zh: '孜然鸡腿肉串',
+    ja: 'Kumin Momo',
+    type: 'food',
+    category: 'Chicken',
+    image: null, // add /images/cumin-chicken.jpg when you have the photo
+    onStick: '3 to 4 skin-on chicken thigh cubes',
+    seasoning: 'Cumin, chilli flakes, salt and sesame',
+    description:
+      'Chinese street-style 烤串. The same juicy thigh as the yakitori, but coated in toasted cumin and chilli for a smoky, spicy kick.',
+    tags: ['Spicy'],
+    piecesPerStick: 4,
+    pieceLabel: 'thigh cubes',
+  },
+  {
+    id: 'cumin-chicken-wings',
+    name: 'Cumin Chicken Wings',
+    zh: '孜然烤鸡翅',
+    ja: 'Tebasaki',
+    type: 'food',
+    category: 'Chicken',
+    image: null, // add /images/cumin-chicken-wings.jpg when you have the photo
+    onStick: '2 chicken mid-joint wings, side by side',
+    seasoning: 'Soy, honey and garlic marinade, finished with cumin and chilli',
+    description:
+      'Chinese street-style 烤串 wings. Marinated overnight, grilled until the skin is crisp and sticky, then dusted with cumin and chilli.',
+    tags: ['Spicy'],
+    piecesPerStick: 2,
+    pieceLabel: 'wings',
+  },
+  {
     id: 'chicken-pepper',
-    name: 'Chicken with green pepper',
-    alt: 'Negima-style · 青椒鸡肉串',
+    name: 'Chicken with Green Pepper',
+    zh: '青椒鸡肉串',
+    ja: 'Momo Pīman',
     type: 'food',
     category: 'Chicken',
     image: '/images/chicken-pepper.jpg',
@@ -78,7 +97,8 @@ export const MENU = [
   {
     id: 'prawn',
     name: 'Prawn',
-    alt: 'Ebi · 烤虾',
+    zh: '烤虾',
+    ja: 'Ebi',
     type: 'food',
     category: 'Seafood',
     image: '/images/prawn.jpg',
@@ -92,8 +112,9 @@ export const MENU = [
   },
   {
     id: 'pork-asparagus',
-    name: 'Pork belly asparagus rolls',
-    alt: 'Asupara maki · 芦笋猪肉卷',
+    name: 'Pork Belly Asparagus Rolls',
+    zh: '芦笋猪肉卷',
+    ja: 'Asupara Maki',
     type: 'food',
     category: 'Pork',
     image: '/images/pork-asparagus.jpg',
@@ -107,8 +128,9 @@ export const MENU = [
   },
   {
     id: 'hanwoo-beef',
-    name: 'Hanwoo beef',
-    alt: '韩牛串',
+    name: 'Hanwoo Beef',
+    zh: '韩牛串',
+    ja: 'Hanu Gyūkushi',
     type: 'food',
     category: 'Beef',
     image: '/images/hanwoo-beef.jpg',
@@ -122,23 +144,25 @@ export const MENU = [
   },
   {
     id: 'cumin-beef',
-    name: 'Cumin beef',
-    alt: 'Kao chuan · 孜然牛肉串',
+    name: 'Cumin Beef',
+    zh: '孜然牛肉烤串',
+    ja: 'Kumin Gyūkushi',
     type: 'food',
     category: 'Beef',
     image: '/images/cumin-beef.jpg',
     onStick: '5 to 6 small Angus beef cubes',
     seasoning: 'Cumin, chilli flakes, salt and sesame',
     description:
-      'Chinese street-style kao chuan. Small cubes of Angus beef coated in toasted cumin and chilli, smoky and a little spicy.',
+      'Chinese street-style 烤串. Small cubes of Angus beef coated in toasted cumin and chilli, smoky and a little spicy.',
     tags: ['Spicy'],
     piecesPerStick: 6,
     pieceLabel: 'beef cubes',
   },
   {
     id: 'black-pork',
-    name: 'Black pork collar',
-    alt: 'Tontoro-style · 黑猪肉串',
+    name: 'Black Pork Collar',
+    zh: '黑猪颈肉串',
+    ja: 'Kurobuta Tontoro',
     type: 'food',
     category: 'Pork',
     image: '/images/black-pork.jpg',
@@ -152,8 +176,9 @@ export const MENU = [
   },
   {
     id: 'chicken-skin',
-    name: 'Chicken skin',
-    alt: 'Kawa · 鸡皮串',
+    name: 'Chicken Skin',
+    zh: '鸡皮串',
+    ja: 'Kawa',
     type: 'food',
     category: 'Chicken',
     image: '/images/chicken-skin.jpg',
@@ -167,8 +192,9 @@ export const MENU = [
   },
   {
     id: 'quail-eggs',
-    name: 'Quail eggs',
-    alt: 'Uzura · 鹌鹑蛋',
+    name: 'Quail Eggs',
+    zh: '鹌鹑蛋',
+    ja: 'Uzura',
     type: 'food',
     category: 'Veg & others',
     image: '/images/quail-eggs.jpg',
@@ -179,12 +205,12 @@ export const MENU = [
     tags: ['Lucky', 'Limited'],
     piecesPerStick: 4,
     pieceLabel: 'quail eggs',
-    limitedTotal: 25,
   },
   {
     id: 'king-oyster',
-    name: 'King oyster mushroom',
-    alt: 'Eringi · 杏鲍菇',
+    name: 'King Oyster Mushroom',
+    zh: '杏鲍菇',
+    ja: 'Eringi',
     type: 'food',
     category: 'Veg & others',
     image: '/images/king-oyster.jpg',
@@ -198,8 +224,9 @@ export const MENU = [
   },
   {
     id: 'cocktail-sausages',
-    name: 'Chicken cocktail sausages',
-    alt: '鸡肉小香肠',
+    name: 'Chicken Cocktail Sausages',
+    zh: '鸡肉小香肠',
+    ja: 'Uinnā',
     type: 'food',
     category: 'Veg & others',
     image: '/images/cocktail-sausages.jpg',
@@ -215,7 +242,8 @@ export const MENU = [
   {
     id: 'coke-light',
     name: 'Coke Light',
-    alt: 'Coca-Cola Light · 320 ml can',
+    zh: '轻怡可乐',
+    ja: 'Kōra Raito',
     type: 'drink',
     category: 'Drinks',
     image: '/images/drinks/coke-light.jpg',
@@ -229,7 +257,8 @@ export const MENU = [
   {
     id: 'pokka-green-tea',
     name: 'Pokka Jasmine Green Tea',
-    alt: '绿茶 · packet',
+    zh: '茉莉绿茶',
+    ja: 'Jasumin Ryokucha',
     type: 'drink',
     category: 'Drinks',
     image: '/images/drinks/pokka-green-tea.jpg',
@@ -243,7 +272,8 @@ export const MENU = [
   {
     id: 'yeos-green-tea',
     name: "Yeo's Green Tea",
-    alt: '绿茶 · packet, less sugar',
+    zh: '杨协成绿茶',
+    ja: 'Ryokucha',
     type: 'drink',
     category: 'Drinks',
     image: '/images/drinks/yeos-green-tea.jpg',
@@ -257,7 +287,8 @@ export const MENU = [
   {
     id: 'pokka-lemon-tea',
     name: 'Pokka Ice Lemon Tea',
-    alt: '柠檬茶 · packet',
+    zh: '冰柠檬茶',
+    ja: 'Aisu Remon Tī',
     type: 'drink',
     category: 'Drinks',
     image: '/images/drinks/pokka-ice-lemon-tea.jpg',
@@ -271,7 +302,8 @@ export const MENU = [
   {
     id: 'yeos-lemon-tea',
     name: "Yeo's Lemon Tea",
-    alt: '柠檬茶 · packet, less sugar',
+    zh: '杨协成柠檬茶',
+    ja: 'Remon Tī',
     type: 'drink',
     category: 'Drinks',
     image: '/images/drinks/yeos-lemon-tea.jpg',
@@ -285,7 +317,8 @@ export const MENU = [
   {
     id: 'qoo-white-grape',
     name: 'Qoo White Grape',
-    alt: '酷儿 · 300 ml can',
+    zh: '酷儿白葡萄',
+    ja: 'Qoo Shiro Budō',
     type: 'drink',
     category: 'Drinks',
     image: '/images/drinks/qoo-white-grape.jpg',
@@ -299,7 +332,8 @@ export const MENU = [
   {
     id: 'tiger-citrus',
     name: 'Tiger Citrus',
-    alt: 'Tiger Radler Lemon · 2% alcohol',
+    zh: '虎牌柠檬啤酒',
+    ja: 'Remon Rādorā',
     type: 'drink',
     category: 'Drinks',
     image: '/images/drinks/tiger-citrus.jpg',
@@ -312,25 +346,34 @@ export const MENU = [
   },
 ];
 
-export const FOOD = MENU.filter((m) => m.type === 'food');
-export const DRINKS = MENU.filter((m) => m.type === 'drink');
-export const MENU_BY_ID = Object.fromEntries(MENU.map((item) => [item.id, item]));
+export const STARTING_MENU = STARTING_ITEMS.map((item, i) => ({
+  ...item,
+  maxPerOrder: STARTING_LIMITS[item.id] ?? DEFAULT_MAX_PER_ORDER,
+  stock: STARTING_STOCK[item.id] ?? null,
+  sort: (i + 1) * 10,
+}));
+
+export const FOOD_CATEGORIES = ['Chicken', 'Seafood', 'Beef', 'Pork', 'Veg & others'];
+
+// Second line under each name, the same format for every item: "中文 · Japanese".
+// Names left empty are skipped.
+export function altName(item) {
+  return [item.zh, item.ja].filter(Boolean).join(' · ');
+}
 
 // How to count an item: "3 sticks" / "2 drinks"
 export function unitWord(item, n) {
-  if (item.type === 'drink') return n === 1 ? 'drink' : 'drinks';
+  if (item && item.type === 'drink') return n === 1 ? 'drink' : 'drinks';
   return n === 1 ? 'stick' : 'sticks';
 }
 
-// Split a {id: qty} order into food sticks and drinks
-export function countByType(items) {
+// Split a {id: qty} order into food sticks and drinks. byId = { id: item }
+export function countByType(items, byId) {
   let sticks = 0;
   let drinks = 0;
   for (const [id, qty] of Object.entries(items || {})) {
-    const item = MENU_BY_ID[id];
     const n = Number(qty) || 0;
-    if (!item) continue;
-    if (item.type === 'drink') drinks += n;
+    if (byId && byId[id] && byId[id].type === 'drink') drinks += n;
     else sticks += n;
   }
   return { sticks, drinks };
@@ -343,11 +386,9 @@ export function describeCounts({ sticks, drinks }) {
   return parts.join(' + ') || 'nothing yet';
 }
 
-// The limit that applies to an item. `overrides` = limits saved from the admin page.
-export function limitFor(item, overrides = {}) {
-  const saved = overrides ? overrides[item.id] : undefined;
-  if (Number.isInteger(saved) && saved >= 0) return saved;
-  const start = STARTING_LIMITS[item.id];
-  if (Number.isInteger(start) && start >= 0) return start;
-  return DEFAULT_MAX_PER_ORDER;
+// Most of this item a guest can order right now: the per-order limit, and no more
+// than what's left in stock. left = null means stock isn't tracked.
+export function maxAllowed(item, left) {
+  const limit = Number.isInteger(item.maxPerOrder) ? item.maxPerOrder : DEFAULT_MAX_PER_ORDER;
+  return left === null || left === undefined ? limit : Math.max(0, Math.min(limit, left));
 }

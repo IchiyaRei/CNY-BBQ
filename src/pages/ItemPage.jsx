@@ -1,9 +1,11 @@
 import React from 'react';
 import { useParams, Link as RouterLink } from 'react-router-dom';
-import { Box, Container, Typography, Button, Chip, Stack, Paper, Divider } from '@mui/material';
+import { Box, Container, Typography, Button, Chip, Stack, Paper, Divider, CircularProgress } from '@mui/material';
 import SkewerImage from '../components/SkewerImage.jsx';
 import QuantityStepper from '../components/QuantityStepper.jsx';
-import { MENU, MENU_BY_ID, countByType, describeCounts } from '../data/menu.js';
+import { countByType, describeCounts } from '../data/menu.js';
+import { useMenu } from '../lib/menu.jsx';
+import { StockChip } from '../components/MenuCard.jsx';
 import { useCart } from '../lib/cart.jsx';
 import NotFound from './NotFound.jsx';
 
@@ -20,9 +22,17 @@ function Detail({ label, children }) {
 
 export default function ItemPage() {
   const { id } = useParams();
-  const item = MENU_BY_ID[id];
-  const { items, setQty, totalSticks, limitOf } = useCart();
-  if (!item) return <NotFound />;
+  const { MENU, BY_ID, loaded, maxFor, leftOf } = useMenu();
+  const item = BY_ID[id];
+  const { items, setQty, totalSticks } = useCart();
+  if (!item) {
+    // a newly added item only appears once the live menu has loaded
+    return loaded ? <NotFound /> : (
+      <Box sx={{ py: 10, textAlign: 'center' }}>
+        <CircularProgress color="secondary" />
+      </Box>
+    );
+  }
 
   // previous / next stay within the same page (food or drinks)
   const list = MENU.filter((m) => m.type === item.type);
@@ -30,9 +40,10 @@ export default function ItemPage() {
   const prev = list[(index - 1 + list.length) % list.length];
   const next = list[(index + 1) % list.length];
   const qty = items[item.id] || 0;
-  const max = limitOf(item);
+  const max = maxFor(item);
+  const left = leftOf(item.id);
   const isDrink = item.type === 'drink';
-  const backTo = isDrink ? '/#drinks' : '/#food';
+  const backTo = isDrink ? '/menu#drinks' : '/menu#food';
 
   return (
     <>
@@ -54,29 +65,41 @@ export default function ItemPage() {
 
         <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
           <Chip label={item.category} size="small" />
+          <StockChip item={item} />
           {item.tags.map((t) => (
             <Chip key={t} label={t} size="small" color="secondary" variant="outlined" />
           ))}
         </Stack>
         <Typography variant="h2">{item.name}</Typography>
-        <Typography variant="h6" color="secondary.main" sx={{ fontWeight: 400, mb: 2 }}>
-          {item.alt}
-        </Typography>
+        {item.alt && (
+          <Typography variant="h6" color="secondary.main" sx={{ fontWeight: 400 }}>
+            {item.alt}
+          </Typography>
+        )}
+        <Box sx={{ mb: 2 }} />
         <Typography sx={{ fontSize: 18, lineHeight: 1.7, mb: 2 }}>{item.description}</Typography>
 
         <Divider />
-        <Detail label={isDrink ? 'Size' : 'On the stick'}>{item.onStick}</Detail>
-        <Divider />
-        <Detail label={isDrink ? 'Serving' : 'Seasoning'}>{item.seasoning}</Detail>
-        <Divider />
-        {item.limitedTotal ? (
+        {item.onStick && (
+          <>
+            <Detail label={isDrink ? 'Size' : 'On the stick'}>{item.onStick}</Detail>
+            <Divider />
+          </>
+        )}
+        {item.seasoning && (
+          <>
+            <Detail label={isDrink ? 'Serving' : 'Seasoning'}>{item.seasoning}</Detail>
+            <Divider />
+          </>
+        )}
+        {left !== null && (
           <>
             <Detail label="Availability">
-              Limited to {item.limitedTotal} sticks in total, so order early. Up to {max} per order.
+              {left === 0 ? 'Sold out, sorry!' : `Only ${left} left for the whole event, so order early.`}
             </Detail>
             <Divider />
           </>
-        ) : null}
+        )}
 
         <Paper
           sx={{
@@ -94,12 +117,12 @@ export default function ItemPage() {
           <Box>
             <Typography fontWeight={700}>{isDrink ? 'How many?' : 'How many sticks?'}</Typography>
             <Typography variant="body2" color="text.secondary">
-              {max === 0 ? 'Not available right now' : `Up to ${max} per order`}
+              {item.maxPerOrder === 0 ? 'Not available right now' : left === 0 ? 'Sold out' : `Up to ${max} per order`}
             </Typography>
           </Box>
           <QuantityStepper value={qty} max={max} onChange={(q) => setQty(item.id, q)} label={item.name} />
           <Button component={RouterLink} to="/order" variant="contained" disabled={totalSticks === 0}>
-            Go to my order{totalSticks ? ` (${describeCounts(countByType(items))})` : ''}
+            Go to my order{totalSticks ? ` (${describeCounts(countByType(items, BY_ID))})` : ''}
           </Button>
         </Paper>
 

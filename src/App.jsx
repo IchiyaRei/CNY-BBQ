@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
 import Home from './pages/Home.jsx';
+import Menu from './pages/Menu.jsx';
 import ItemPage from './pages/ItemPage.jsx';
 import Order from './pages/Order.jsx';
 import Contact from './pages/Contact.jsx';
@@ -28,6 +29,7 @@ export default function App() {
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/menu" element={<Menu />} />
         <Route path="/menu/:id" element={<ItemPage />} />
         <Route path="/order" element={<Order />} />
         <Route path="/contact" element={<Contact />} />

@@ -24,8 +24,8 @@ function NavButton({ to, active, children }) {
 
 export default function Layout({ children }) {
   const { totalSticks } = useCart();
-  const { pathname, hash } = useLocation();
-  const onMenu = pathname === '/';
+  const { pathname } = useLocation();
+  const onMenu = pathname === '/menu' || pathname.startsWith('/menu/');
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -47,8 +47,7 @@ export default function Layout({ children }) {
           >
             福<Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}> {EVENT.title}</Box>
           </Typography>
-          <NavButton to="/#food" active={onMenu && hash !== '#drinks'}>Food</NavButton>
-          <NavButton to="/#drinks" active={onMenu && hash === '#drinks'}>Drinks</NavButton>
+          <NavButton to="/menu#food" active={onMenu}>Menu</NavButton>
           <NavButton to="/order" active={pathname === '/order'}>
             <Badge badgeContent={totalSticks} color="primary" max={99}>
               <Box component="span" sx={{ pr: totalSticks ? 1.2 : 0 }}>

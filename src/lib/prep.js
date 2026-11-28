@@ -1,14 +1,16 @@
-import { MENU } from '../data/menu.js';
+import { countByType } from '../data/menu.js';
 
-// Totals per menu item across all orders, for the host's prep list
-export function prepList(orders) {
-  return MENU.map((item) => {
+// Totals per menu item across all orders, for the host's prep list.
+// menu = live items, left = {id: n | null}
+export function prepList(orders, menu, left = {}) {
+  return menu.map((item) => {
     const sticks = orders.reduce((sum, o) => sum + (Number(o.items?.[item.id]) || 0), 0);
     return {
       item,
       sticks,
-      pieces: sticks * item.piecesPerStick,
-      overLimit: item.limitedTotal ? sticks > item.limitedTotal : false,
+      pieces: sticks * (item.piecesPerStick || 1),
+      stock: item.stock,
+      left: left[item.id] ?? null,
     };
   });
 }
@@ -24,12 +26,14 @@ function csvCell(value) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
-export function ordersToCsv(orders) {
-  const header = ['Order ID', 'Submitted', 'Name', 'Email', 'Phone', 'Notes', ...MENU.map((m) => m.name), 'Total sticks'];
+export function ordersToCsv(orders, menu) {
+  const byId = Object.fromEntries(menu.map((m) => [m.id, m]));
+  const header = ['Order ID', 'Submitted', 'Name', 'Email', 'Phone', 'Notes', ...menu.map((m) => m.name), 'Total sticks', 'Total drinks'];
   const rows = orders.map((o) => [
     o.id, o.submitted, o.name, o.email, o.phone, o.notes,
-    ...MENU.map((m) => o.items?.[m.id] || 0),
-    orderTotal(o),
+    ...menu.map((m) => o.items?.[m.id] || 0),
+    countByType(o.items, byId).sticks,
+    countByType(o.items, byId).drinks,
   ]);
   return [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
 }

@@ -1,31 +1,24 @@
-import React, { useState } from 'react';
-import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
-import { Box, Container, Typography, Button, Chip, Stack, Tabs, Tab } from '@mui/material';
-import MenuCard from '../components/MenuCard.jsx';
-import { FOOD, DRINKS, CATEGORIES, countByType, describeCounts } from '../data/menu.js';
+import React from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import { Box, Container, Typography, Button, Chip, Stack } from '@mui/material';
+import { countByType, describeCounts } from '../data/menu.js';
+import { useMenu } from '../lib/menu.jsx';
 import { EVENT } from '../data/event.js';
 import { useCart } from '../lib/cart.jsx';
 
-// The menu has two pages, picked by the address: /#food (default) and /#drinks
+// Main page: event header and the platter. The menu itself is on /menu.
 export default function Home() {
-  const { hash } = useLocation();
-  const navigate = useNavigate();
-  const page = hash === '#drinks' ? 'drinks' : 'food';
-  const [category, setCategory] = useState('All');
   const { items, totalSticks } = useCart();
-
-  const shown = page === 'drinks' ? DRINKS : category === 'All' ? FOOD : FOOD.filter((m) => m.category === category);
+  const { BY_ID } = useMenu();
 
   return (
     <>
       <Box
         sx={{
-          py: { xs: 6, md: 9 },
+          pt: { xs: 6, md: 8 },
+          pb: { xs: 4, md: 6 },
           textAlign: 'center',
-          background:
-            'radial-gradient(ellipse at top, rgba(211,47,47,0.35), transparent 60%), radial-gradient(ellipse at bottom, rgba(242,193,78,0.12), transparent 60%)',
-          borderBottom: '1px solid',
-          borderColor: 'divider',
+          background: 'radial-gradient(ellipse at top, rgba(211,47,47,0.35), transparent 60%)',
         }}
       >
         <Container maxWidth="md">
@@ -35,8 +28,11 @@ export default function Home() {
           <Typography variant="h1" gutterBottom>
             {EVENT.title}
           </Typography>
-          <Typography variant="h6" color="text.secondary" sx={{ fontWeight: 400, mb: 3 }}>
+          <Typography variant="h6" component="p" color="text.secondary" sx={{ fontWeight: 400, display: 'block' }}>
             {EVENT.tagline}
+          </Typography>
+          <Typography variant="h6" component="p" color="secondary.main" sx={{ fontWeight: 400, display: 'block', mb: 3 }}>
+            {EVENT.taglineSecond}
           </Typography>
           <Stack direction="row" spacing={1} justifyContent="center" flexWrap="wrap" useFlexGap sx={{ mb: 4 }}>
             <Chip label={EVENT.date} variant="outlined" />
@@ -45,68 +41,25 @@ export default function Home() {
           </Stack>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} justifyContent="center">
             <Button component={RouterLink} to="/order" variant="contained" size="large">
-              {totalSticks ? `Review my order (${describeCounts(countByType(items))})` : 'Place my order'}
+              {totalSticks ? `Review my order (${describeCounts(countByType(items, BY_ID))})` : 'Place my order'}
             </Button>
-            <Button component={RouterLink} to="/#food" variant="outlined" color="secondary" size="large">
-              Food
-            </Button>
-            <Button component={RouterLink} to="/#drinks" variant="outlined" color="secondary" size="large">
-              Drinks
+            <Button component={RouterLink} to="/menu#food" variant="outlined" color="secondary" size="large">
+              See the menu
             </Button>
           </Stack>
         </Container>
+
+        {/* the whole platter, large and fully visible */}
+        <Container maxWidth="lg" sx={{ mt: { xs: 4, md: 5 } }}>
+          <Box
+            component="img"
+            src="/images/hero-platter.jpg"
+            alt="A plate with every skewer on the menu"
+            sx={{ width: '100%', maxWidth: 1100, height: 'auto', display: 'block', mx: 'auto' }}
+          />
+        </Container>
       </Box>
 
-      <Container id={page} sx={{ py: 5, scrollMarginTop: 64 }}>
-        <Tabs
-          value={page}
-          onChange={(_, value) => navigate(`/#${value}`)}
-          textColor="secondary"
-          indicatorColor="secondary"
-          sx={{ mb: 3, borderBottom: '1px solid', borderColor: 'divider' }}
-        >
-          <Tab value="food" label={`Food (${FOOD.length})`} />
-          <Tab value="drinks" label={`Drinks (${DRINKS.length})`} />
-        </Tabs>
-
-        <Typography variant="h2" gutterBottom>
-          {page === 'drinks' ? 'Drinks' : 'Food'}
-        </Typography>
-        <Typography color="text.secondary" sx={{ mb: 3 }}>
-          {page === 'drinks'
-            ? 'All served chilled. Add them to your order along with your skewers.'
-            : 'Tap a skewer to see it up close. Add sticks as you go, then send your order.'}
-        </Typography>
-
-        {page === 'food' && (
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 3 }}>
-            {['All', ...CATEGORIES].map((c) => (
-              <Chip
-                key={c}
-                label={c}
-                onClick={() => setCategory(c)}
-                color={category === c ? 'secondary' : 'default'}
-                variant={category === c ? 'filled' : 'outlined'}
-              />
-            ))}
-          </Stack>
-        )}
-
-        <Box
-          sx={{
-            display: 'grid',
-            gap: 2.5,
-            gridTemplateColumns:
-              page === 'drinks'
-                ? { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(4, 1fr)' }
-                : { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
-          }}
-        >
-          {shown.map((item) => (
-            <MenuCard key={item.id} item={item} />
-          ))}
-        </Box>
-      </Container>
     </>
   );
 }

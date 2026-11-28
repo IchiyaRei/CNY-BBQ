@@ -5,7 +5,8 @@ export function sheetsConfigured() {
   return Boolean(process.env.SHEETS_WEBHOOK_URL && process.env.SHEETS_SECRET);
 }
 
-async function callSheet(payload) {
+// allowError: return { ok: false, ... } replies instead of throwing (e.g. "not enough stock")
+export async function callSheet(payload, { allowError = false, timeoutMs = 20000 } = {}) {
   if (!sheetsConfigured()) {
     throw new Error('Google Sheet storage is not set up (SHEETS_WEBHOOK_URL / SHEETS_SECRET missing)');
   }
@@ -14,7 +15,7 @@ async function callSheet(payload) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...payload, secret: process.env.SHEETS_SECRET }),
     redirect: 'follow', // Apps Script answers via a redirect to googleusercontent.com
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await response.text();
   let data;
@@ -26,27 +27,11 @@ async function callSheet(payload) {
         'Check the Apps Script is deployed as a web app with access "Anyone".'
     );
   }
-  if (!data.ok) throw new Error(`Google Sheet error: ${data.error || 'unknown'}`);
+  if (!data.ok && !allowError) throw new Error(`Google Sheet error: ${data.error || 'unknown'}`);
   return data;
-}
-
-// record: plain object, keys become column headers (new keys add new columns)
-export async function appendRecord(record) {
-  await callSheet({ action: 'append', record });
 }
 
 export async function listRecords() {
   const data = await callSheet({ action: 'list' });
   return data.rows || [];
-}
-
-// ---- Order limits (the "Limits" tab) ----
-// limits: { itemId: number }. Items left out use the starting limits in src/data/menu.js.
-export async function getLimitsFromSheet() {
-  const data = await callSheet({ action: 'getLimits' });
-  return data.limits || {};
-}
-
-export async function saveLimitsToSheet(limits, names) {
-  await callSheet({ action: 'setLimits', limits, names });
 }

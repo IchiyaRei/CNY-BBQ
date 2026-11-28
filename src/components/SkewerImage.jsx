@@ -1,16 +1,17 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 
-// Shows a menu item's photo on a black panel that matches the photos' background.
-// Skewers are wide strips (fill the width); drinks are tall (fill the height).
-// `height` controls the panel (number or responsive object like { xs: 180, md: 360 }).
+// Shows a menu item's photo on a panel that matches its background:
+// food on black (the skewer photos are on black), drinks on white (product photos).
+// The whole photo is always shown (no cropping), whatever its shape.
+// `height` = panel height (number, or responsive like { xs: 180, md: 360 }).
 export default function SkewerImage({ item, height = 140, zoom = 1, rounded = true }) {
   const isDrink = item.type === 'drink';
   return (
     <Box
       sx={{
         height,
-        bgcolor: '#000',
+        bgcolor: isDrink ? '#fff' : '#000',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -22,16 +23,19 @@ export default function SkewerImage({ item, height = 140, zoom = 1, rounded = tr
         <Box
           component="img"
           src={item.image}
-          alt={`${item.name}: ${item.onStick}`}
+          alt={`${item.name}${item.onStick ? `: ${item.onStick}` : ''}`}
           loading="lazy"
-          sx={
-            isDrink
-              ? { height: `${92 * zoom}%`, width: 'auto', display: 'block' }
-              : { width: `${100 * zoom}%`, maxWidth: 'none', height: 'auto', display: 'block' }
-          }
+          referrerPolicy="no-referrer"
+          sx={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            display: 'block',
+            transform: zoom !== 1 ? `scale(${zoom})` : undefined,
+          }}
         />
       ) : (
-        <Typography color="text.secondary" variant="body2">
+        <Typography color={isDrink ? 'grey.600' : 'text.secondary'} variant="body2">
           Photo coming soon
         </Typography>
       )}
