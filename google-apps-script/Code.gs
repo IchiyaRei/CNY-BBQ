@@ -16,7 +16,7 @@
  */
 
 // Must match SHEETS_SECRET in Vercel. Use a long random string.
-const SECRET = 'CHANGE-ME-to-the-same-long-random-string';
+const SECRET = 'YOUR_SECRET_KEY';
 
 const ORDERS_SHEET = 'Orders';
 const MENU_SHEET = 'Menu';
