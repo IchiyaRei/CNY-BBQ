@@ -4,7 +4,7 @@ import { Card, CardActionArea, CardContent, Typography, Box, Chip, Button } from
 import SkewerImage from './SkewerImage.jsx';
 import { useCart } from '../lib/cart.jsx';
 import { useMenu } from '../lib/menu.jsx';
-import { unitWord } from '../data/menu.js';
+import { unitWord, isWide } from '../data/menu.js';
 
 const TAG_COLOURS = {
   Lucky: 'secondary', Premium: 'secondary', Spicy: 'primary', Limited: 'primary', '18+': 'primary', Alcoholic: 'primary',
@@ -26,13 +26,13 @@ export default function MenuCard({ item }) {
   const inCart = items[item.id] || 0;
   const max = maxFor(item);
   const full = inCart >= max;
-  const isDrink = item.type === 'drink';
+  const wide = isWide(item); // BBQ skewers: wide photo strip; everything else: tall product photo
   const soldOut = leftOf(item.id) === 0;
 
   return (
     <Card sx={{ display: 'flex', flexDirection: 'column', height: '100%', opacity: soldOut ? 0.65 : 1 }}>
       <CardActionArea component={RouterLink} to={`/menu/${item.id}`} sx={{ flex: 1, alignItems: 'stretch' }}>
-        <SkewerImage item={item} height={isDrink ? 220 : 120} rounded={false} />
+        <SkewerImage item={item} height={wide ? 120 : 220} rounded={false} />
         <CardContent>
           <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1, minHeight: 24 }}>
             <StockChip item={item} />
@@ -58,7 +58,7 @@ export default function MenuCard({ item }) {
           {inCart ? `${inCart} in your order` : ' '}
         </Typography>
         <Button variant="contained" size="small" onClick={() => add(item.id)} disabled={full}>
-          {item.maxPerOrder === 0 ? 'Not available' : soldOut ? 'Sold out' : full ? 'Max reached' : isDrink ? 'Add 1' : `Add 1 ${unitWord(item, 1)}`}
+          {item.maxPerOrder === 0 ? 'Not available' : soldOut ? 'Sold out' : full ? 'Max reached' : wide ? `Add 1 ${unitWord(item, 1)}` : 'Add 1'}
         </Button>
       </Box>
     </Card>

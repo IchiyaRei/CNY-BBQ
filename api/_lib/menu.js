@@ -1,6 +1,6 @@
 // The live menu lives in the Google Sheet ("Menu" tab). The starting menu in
 // src/data/menu.js is copied in the first time, and used if the sheet is unreachable.
-import { STARTING_MENU, DEFAULT_MAX_PER_ORDER } from '../../src/data/menu.js';
+import { STARTING_MENU, DEFAULT_MAX_PER_ORDER, TYPES, typeInfo, defaultCategory } from '../../src/data/menu.js';
 import { callSheet, sheetsConfigured } from './sheets.js';
 import { cleanText } from './http.js';
 
@@ -23,8 +23,8 @@ function toTags(value) {
 export function normaliseItem(row) {
   return {
     id: String(row.id),
-    type: row.type === 'drink' ? 'drink' : 'food',
-    category: String(row.category || (row.type === 'drink' ? 'Drinks' : 'Veg & others')),
+    type: TYPES[row.type] ? row.type : 'food',
+    category: String(row.category || defaultCategory(TYPES[row.type] ? row.type : 'food')),
     name: String(row.name || row.id),
     zh: String(row.zh || ''),
     ja: String(row.ja || ''),
@@ -33,7 +33,7 @@ export function normaliseItem(row) {
     seasoning: String(row.seasoning || ''),
     tags: toTags(row.tags),
     piecesPerStick: toInt(row.piecesPerStick, { min: 1, max: 999 }) ?? 1,
-    pieceLabel: String(row.pieceLabel || (row.type === 'drink' ? 'drinks' : 'pieces')),
+    pieceLabel: String(row.pieceLabel || typeInfo(row.type).pieceLabel),
     maxPerOrder: toInt(row.maxPerOrder, { max: 999 }) ?? DEFAULT_MAX_PER_ORDER,
     stock: toInt(row.stock),
     image: String(row.image || '') || null,
@@ -77,7 +77,7 @@ export function cleanItemInput(raw, existing) {
   const t = (k) => cleanText(raw[k], TEXT_LIMITS[k]);
   const item = {
     id: existing ? existing.id : makeId(raw.name || 'item'),
-    type: raw.type === 'drink' ? 'drink' : 'food',
+    type: TYPES[raw.type] ? raw.type : 'food',
     category: t('category'),
     name: t('name'),
     zh: t('zh'),
@@ -95,7 +95,8 @@ export function cleanItemInput(raw, existing) {
   };
   if (!item.name) errors.push('Name is required.');
   if (!item.description) errors.push('Description is required.');
-  if (!item.category) item.category = item.type === 'drink' ? 'Drinks' : 'Veg & others';
+  if (!item.category) item.category = defaultCategory(item.type);
+  if (!item.pieceLabel) item.pieceLabel = typeInfo(item.type).pieceLabel;
   if (item.maxPerOrder === null) item.maxPerOrder = DEFAULT_MAX_PER_ORDER;
   if (raw.stock !== '' && raw.stock !== null && raw.stock !== undefined && item.stock === null) {
     errors.push('Stock must be a whole number, or empty for unlimited.');

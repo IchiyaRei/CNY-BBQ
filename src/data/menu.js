@@ -17,7 +17,8 @@ export const STARTING_STOCK = { 'quail-eggs': 25 };
 
 // Fields every item has (also the columns of the Menu tab):
 //   id            unique, never change it once orders come in (orders are stored by id)
-//   type          'food' (Food page, counted in sticks) or 'drink' (Drinks page)
+//   type          'food' (BBQ tab, counted in sticks), 'soup' (Hotpot tab, soup bases),
+//                 'hotpot' (Hotpot tab, items), 'snack' (Snacks tab) or 'drink' (Drinks tab)
 //   category      e.g. Chicken / Seafood / Beef / Pork / Veg & others / Drinks
 //   name          English name (Title Case)          zh / ja  Chinese / Japanese names (optional)
 //   description   shown on the item's page
@@ -353,6 +354,46 @@ export const STARTING_MENU = STARTING_ITEMS.map((item, i) => ({
   sort: (i + 1) * 10,
 }));
 
+// ============================ MENU SECTIONS ============================
+// Every item has a `type`. Each type belongs to a tab on the Menu page (/menu#bbq etc.).
+// The Hotpot tab shows two parts: soup bases first, then hotpot items.
+//   wide: true  -> photos are wide strips on black (the skewers); otherwise product
+//                  photos on white, shown like the drinks
+export const TYPES = {
+  food:   { label: 'BBQ',          tab: 'bbq',    one: 'stick',       many: 'sticks',       wide: true,
+            fields: { onStick: 'On the stick', seasoning: 'Seasoning' }, pieceLabel: 'pieces' },
+  soup:   { label: 'Soup base',    tab: 'hotpot', one: 'soup base',   many: 'soup bases',
+            fields: { onStick: 'Size', seasoning: 'Flavour' },           pieceLabel: 'pots' },
+  hotpot: { label: 'Hotpot item',  tab: 'hotpot', one: 'hotpot item', many: 'hotpot items',
+            fields: { onStick: 'Portion', seasoning: 'Serving' },        pieceLabel: 'portions' },
+  snack:  { label: 'Snack',        tab: 'snacks', one: 'snack',       many: 'snacks',
+            fields: { onStick: 'Size', seasoning: 'Serving' },           pieceLabel: 'packs' },
+  drink:  { label: 'Drink',        tab: 'drinks', one: 'drink',       many: 'drinks',
+            fields: { onStick: 'Size', seasoning: 'Serving' },           pieceLabel: 'drinks' },
+};
+export const TYPE_ORDER = ['food', 'soup', 'hotpot', 'snack', 'drink'];
+
+// The four tabs of the Menu page, in order
+export const TABS = [
+  { id: 'bbq', label: 'BBQ', types: ['food'] },
+  { id: 'hotpot', label: 'Hotpot', types: ['soup', 'hotpot'] },
+  { id: 'snacks', label: 'Snacks', types: ['snack'] },
+  { id: 'drinks', label: 'Drinks', types: ['drink'] },
+];
+
+export function typeInfo(type) {
+  return TYPES[type] || TYPES.food;
+}
+
+export function isWide(item) {
+  return Boolean(item && typeInfo(item.type).wide);
+}
+
+// Default category for a new item of each type
+export function defaultCategory(type) {
+  return { food: 'Veg & others', soup: 'Soup base', hotpot: 'Hotpot', snack: 'Snacks', drink: 'Drinks' }[type] || 'Other';
+}
+
 export const FOOD_CATEGORIES = ['Chicken', 'Seafood', 'Beef', 'Pork', 'Veg & others'];
 
 // Second line under each name, the same format for every item: "中文 · Japanese".
@@ -361,28 +402,26 @@ export function altName(item) {
   return [item.zh, item.ja].filter(Boolean).join(' · ');
 }
 
-// How to count an item: "3 sticks" / "2 drinks"
+// How to count an item: "3 sticks" / "2 drinks" / "1 soup base"
 export function unitWord(item, n) {
-  if (item && item.type === 'drink') return n === 1 ? 'drink' : 'drinks';
-  return n === 1 ? 'stick' : 'sticks';
+  const t = typeInfo(item && item.type);
+  return n === 1 ? t.one : t.many;
 }
 
-// Split a {id: qty} order into food sticks and drinks. byId = { id: item }
+// Count a {id: qty} order per type: { food: 4, soup: 1, hotpot: 0, snack: 2, drink: 3 }. byId = { id: item }
 export function countByType(items, byId) {
-  let sticks = 0;
-  let drinks = 0;
+  const counts = Object.fromEntries(TYPE_ORDER.map((t) => [t, 0]));
   for (const [id, qty] of Object.entries(items || {})) {
     const n = Number(qty) || 0;
-    if (byId && byId[id] && byId[id].type === 'drink') drinks += n;
-    else sticks += n;
+    const type = byId && byId[id] && TYPES[byId[id].type] ? byId[id].type : 'food';
+    counts[type] += n;
   }
-  return { sticks, drinks };
+  return counts;
 }
 
-export function describeCounts({ sticks, drinks }) {
-  const parts = [];
-  if (sticks) parts.push(`${sticks} ${sticks === 1 ? 'stick' : 'sticks'}`);
-  if (drinks) parts.push(`${drinks} ${drinks === 1 ? 'drink' : 'drinks'}`);
+// "4 sticks + 1 soup base + 3 drinks"
+export function describeCounts(counts) {
+  const parts = TYPE_ORDER.filter((t) => counts[t]).map((t) => `${counts[t]} ${counts[t] === 1 ? TYPES[t].one : TYPES[t].many}`);
   return parts.join(' + ') || 'nothing yet';
 }
 

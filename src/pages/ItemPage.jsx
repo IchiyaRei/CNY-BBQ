@@ -3,7 +3,7 @@ import { useParams, Link as RouterLink } from 'react-router-dom';
 import { Box, Container, Typography, Button, Chip, Stack, Paper, Divider, CircularProgress } from '@mui/material';
 import SkewerImage from '../components/SkewerImage.jsx';
 import QuantityStepper from '../components/QuantityStepper.jsx';
-import { countByType, describeCounts } from '../data/menu.js';
+import { countByType, describeCounts, typeInfo, isWide, TABS } from '../data/menu.js';
 import { useMenu } from '../lib/menu.jsx';
 import { StockChip } from '../components/MenuCard.jsx';
 import { useCart } from '../lib/cart.jsx';
@@ -42,8 +42,10 @@ export default function ItemPage() {
   const qty = items[item.id] || 0;
   const max = maxFor(item);
   const left = leftOf(item.id);
-  const isDrink = item.type === 'drink';
-  const backTo = isDrink ? '/menu#drinks' : '/menu#food';
+  const info = typeInfo(item.type);
+  const wide = isWide(item);
+  const tab = TABS.find((t) => t.id === info.tab) || TABS[0];
+  const backTo = `/menu#${tab.id}`;
 
   return (
     <>
@@ -51,8 +53,8 @@ export default function ItemPage() {
         <Container maxWidth="lg" disableGutters>
           <SkewerImage
             item={item}
-            height={isDrink ? { xs: 320, sm: 420, md: 480 } : { xs: 180, sm: 280, md: 360 }}
-            zoom={isDrink ? 1 : 1.25}
+            height={wide ? { xs: 180, sm: 280, md: 360 } : { xs: 320, sm: 420, md: 480 }}
+            zoom={wide ? 1.25 : 1}
             rounded={false}
           />
         </Container>
@@ -60,7 +62,7 @@ export default function ItemPage() {
 
       <Container maxWidth="md" sx={{ py: 4 }}>
         <Button component={RouterLink} to={backTo} color="inherit" sx={{ mb: 2, opacity: 0.8 }}>
-          ← Back to {isDrink ? 'drinks' : 'food'}
+          ← Back to {tab.label}
         </Button>
 
         <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
@@ -82,13 +84,13 @@ export default function ItemPage() {
         <Divider />
         {item.onStick && (
           <>
-            <Detail label={isDrink ? 'Size' : 'On the stick'}>{item.onStick}</Detail>
+            <Detail label={info.fields.onStick}>{item.onStick}</Detail>
             <Divider />
           </>
         )}
         {item.seasoning && (
           <>
-            <Detail label={isDrink ? 'Serving' : 'Seasoning'}>{item.seasoning}</Detail>
+            <Detail label={info.fields.seasoning}>{item.seasoning}</Detail>
             <Divider />
           </>
         )}
@@ -115,7 +117,7 @@ export default function ItemPage() {
           }}
         >
           <Box>
-            <Typography fontWeight={700}>{isDrink ? 'How many?' : 'How many sticks?'}</Typography>
+            <Typography fontWeight={700}>{wide ? 'How many sticks?' : 'How many?'}</Typography>
             <Typography variant="body2" color="text.secondary">
               {item.maxPerOrder === 0 ? 'Not available right now' : left === 0 ? 'Sold out' : `Up to ${max} per order`}
             </Typography>

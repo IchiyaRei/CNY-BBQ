@@ -1,4 +1,4 @@
-import { countByType } from '../data/menu.js';
+import { countByType, TYPES, TYPE_ORDER } from '../data/menu.js';
 
 // Totals per menu item across all orders, for the host's prep list.
 // menu = live items, left = {id: n | null}
@@ -28,12 +28,12 @@ function csvCell(value) {
 
 export function ordersToCsv(orders, menu) {
   const byId = Object.fromEntries(menu.map((m) => [m.id, m]));
-  const header = ['Order ID', 'Submitted', 'Name', 'Email', 'Phone', 'Notes', ...menu.map((m) => m.name), 'Total sticks', 'Total drinks'];
+  const header = ['Order ID', 'Submitted', 'Name', 'Email', 'Phone', 'Notes', ...menu.map((m) => m.name),
+    ...TYPE_ORDER.map((t) => `Total ${TYPES[t].many}`)];
   const rows = orders.map((o) => [
     o.id, o.submitted, o.name, o.email, o.phone, o.notes,
     ...menu.map((m) => o.items?.[m.id] || 0),
-    countByType(o.items, byId).sticks,
-    countByType(o.items, byId).drinks,
+    ...TYPE_ORDER.map((t) => countByType(o.items, byId)[t]),
   ]);
   return [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
 }

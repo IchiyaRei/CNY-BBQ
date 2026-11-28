@@ -4,7 +4,9 @@ import {
   TableCell, TableContainer, Chip, CircularProgress, Stack, Dialog, DialogTitle, DialogContent,
   DialogActions, MenuItem, Autocomplete, Divider,
 } from '@mui/material';
-import { FOOD_CATEGORIES, DEFAULT_MAX_PER_ORDER, altName, countByType, describeCounts } from '../data/menu.js';
+import {
+  FOOD_CATEGORIES, DEFAULT_MAX_PER_ORDER, TYPES, TYPE_ORDER, TABS, altName, countByType, describeCounts, isWide, typeInfo, defaultCategory,
+} from '../data/menu.js';
 import { getJSON, postJSON } from '../lib/api.js';
 import { prepList, orderTotal, ordersToCsv } from '../lib/prep.js';
 import { groupGuests } from '../lib/guests.js';
@@ -31,13 +33,13 @@ function Stat({ label, value }) {
 }
 
 function Thumb({ item, size = 44 }) {
-  const isDrink = item.type === 'drink';
+  const onWhite = !isWide(item);
   return (
-    <Box sx={{ width: size * 1.6, height: size, bgcolor: isDrink ? '#fff' : '#000', borderRadius: 1, overflow: 'hidden', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <Box sx={{ width: size * 1.6, height: size, bgcolor: onWhite ? '#fff' : '#000', borderRadius: 1, overflow: 'hidden', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       {item.image ? (
         <Box component="img" src={item.image} alt="" referrerPolicy="no-referrer" sx={{ width: '100%', height: '100%', objectFit: 'contain' }} />
       ) : (
-        <Typography variant="caption" color={isDrink ? 'grey.600' : 'text.secondary'}>No photo</Typography>
+        <Typography variant="caption" color={onWhite ? 'grey.600' : 'text.secondary'}>No photo</Typography>
       )}
     </Box>
   );
@@ -117,8 +119,24 @@ function ItemDialog({ open, item, ordered, categories, password, onClose, onSave
     }
   }, [open, item]);
 
-  const isDrink = form.type === 'drink';
+  const info = typeInfo(form.type);
+  const isBBQ = form.type === 'food';
+  const EXAMPLES = {
+    food: { onStick: 'e.g. 3 to 4 thigh cubes', seasoning: 'e.g. Salt, or tare glaze', pieceLabel: 'e.g. thigh cubes, wings' },
+    soup: { onStick: 'e.g. 1 pot, serves 4', seasoning: 'e.g. Mild, or Spicy', pieceLabel: 'e.g. pots' },
+    hotpot: { onStick: 'e.g. 1 plate (about 150 g)', seasoning: 'e.g. Cook 2 to 3 minutes', pieceLabel: 'e.g. plates, portions' },
+    snack: { onStick: 'e.g. 1 pack (100 g)', seasoning: 'e.g. Roasted, salted', pieceLabel: 'e.g. packs' },
+    drink: { onStick: 'e.g. 1 can (320 ml)', seasoning: 'e.g. Served chilled', pieceLabel: 'e.g. cans, packets' },
+  }[form.type] || {};
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  // switching type also switches the category to that type's default, unless one was typed in
+  const changeType = (e) => {
+    const type = e.target.value;
+    setForm((f) => {
+      const wasDefault = !f.category || f.category === defaultCategory(f.type) || (f.type === 'food' && FOOD_CATEGORIES.includes(f.category));
+      return { ...f, type, category: wasDefault ? (type === 'food' ? '' : defaultCategory(type)) : f.category };
+    });
+  };
   const setNum = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value.replace(/[^0-9]/g, '').slice(0, 5) }));
 
   const pickPhoto = async (e) => {
@@ -154,16 +172,19 @@ function ItemDialog({ open, item, ordered, categories, password, onClose, onSave
   };
 
   const previewItem = { type: form.type, name: form.name, image: photo ? photo.preview : form.image };
-  const catOptions = isDrink ? ['Drinks'] : categories;
+  const catOptions = isBBQ ? categories : [defaultCategory(form.type)];
 
   return (
     <Dialog open={open} onClose={status.state === 'saving' ? undefined : onClose} fullWidth maxWidth="md">
       <DialogTitle>{item ? `Edit ${item.name}` : 'Add a menu item'}</DialogTitle>
       <DialogContent dividers>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-          <TextField select label="Type" value={form.type} onChange={set('type')}>
-            <MenuItem value="food">Food (counted in sticks)</MenuItem>
-            <MenuItem value="drink">Drink</MenuItem>
+          <TextField select label="Type" value={form.type} onChange={changeType} helperText="Decides which menu tab it appears on">
+            {TYPE_ORDER.map((t) => (
+              <MenuItem key={t} value={t}>
+                {TYPES[t].label} ({TABS.find((tab) => tab.id === TYPES[t].tab).label} tab)
+              </MenuItem>
+            ))}
           </TextField>
           <Autocomplete
             freeSolo
@@ -185,10 +206,10 @@ function ItemDialog({ open, item, ordered, categories, password, onClose, onSave
             inputProps={{ maxLength: 1000 }}
             sx={{ gridColumn: { sm: '1 / -1' } }}
           />
-          <TextField label={isDrink ? 'Size' : 'On the stick'} value={form.onStick} onChange={set('onStick')} helperText={isDrink ? 'e.g. 1 can (320 ml)' : 'e.g. 3 to 4 thigh cubes'} />
-          <TextField label={isDrink ? 'Serving' : 'Seasoning'} value={form.seasoning} onChange={set('seasoning')} helperText={isDrink ? 'e.g. Served chilled' : 'e.g. Salt, or tare glaze'} />
-          <TextField label={isDrink ? 'Count per order unit' : 'Pieces per stick'} value={form.piecesPerStick} onChange={setNum('piecesPerStick')} inputProps={{ inputMode: 'numeric' }} helperText="For the prep list" />
-          <TextField label="Piece label" value={form.pieceLabel} onChange={set('pieceLabel')} helperText={isDrink ? 'e.g. cans, packets' : 'e.g. thigh cubes, wings'} />
+          <TextField label={info.fields.onStick} value={form.onStick} onChange={set('onStick')} helperText={EXAMPLES.onStick} />
+          <TextField label={info.fields.seasoning} value={form.seasoning} onChange={set('seasoning')} helperText={EXAMPLES.seasoning} />
+          <TextField label={isBBQ ? 'Pieces per stick' : `Count per ${info.one}`} value={form.piecesPerStick} onChange={setNum('piecesPerStick')} inputProps={{ inputMode: 'numeric' }} helperText="For the prep list" />
+          <TextField label="Piece label" value={form.pieceLabel} onChange={set('pieceLabel')} helperText={EXAMPLES.pieceLabel} />
           <TextField label="Max per order" value={form.maxPerOrder} onChange={setNum('maxPerOrder')} inputProps={{ inputMode: 'numeric' }} helperText="0 = not available" />
           <TextField
             label="Stock for the whole event"
@@ -296,7 +317,7 @@ function MenuItemsSection({ menu, left, orderedById, password, onChanged }) {
                     </Stack>
                   </TableCell>
                   <TableCell>
-                    <Typography variant="body2">{m.type === 'drink' ? 'Drink' : 'Food'}</Typography>
+                    <Typography variant="body2">{typeInfo(m.type).label}</Typography>
                     <Typography variant="caption" color="text.secondary">{m.category}</Typography>
                   </TableCell>
                   <TableCell align="right">{m.maxPerOrder === 0 ? <Chip size="small" label="Off" /> : m.maxPerOrder}</TableCell>
@@ -543,10 +564,7 @@ export default function Admin() {
     return <Login onLogin={load} error={error} loading={loading} />;
   }
 
-  const totals = prep.reduce(
-    (t, p) => (p.item.type === 'drink' ? { ...t, drinks: t.drinks + p.sticks } : { ...t, sticks: t.sticks + p.sticks }),
-    { sticks: 0, drinks: 0 }
-  );
+  const totalOf = (type) => prep.filter((p) => p.item.type === type).reduce((a, p) => a + p.sticks, 0);
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
@@ -574,8 +592,10 @@ export default function Admin() {
       <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 5 }}>
         <Stat label="Orders" value={orders.length} />
         <Stat label="Guests" value={groupGuests(orders).length} />
-        <Stat label="Sticks to grill" value={totals.sticks} />
-        <Stat label="Drinks" value={totals.drinks} />
+        <Stat label="BBQ sticks" value={totalOf('food')} />
+        <Stat label="Hotpot (bases + items)" value={totalOf('soup') + totalOf('hotpot')} />
+        <Stat label="Snacks" value={totalOf('snack')} />
+        <Stat label="Drinks" value={totalOf('drink')} />
       </Box>
 
       <MenuItemsSection menu={menu} left={data.left} orderedById={orderedById} password={password} onChanged={refreshAll} />
@@ -583,8 +603,17 @@ export default function Admin() {
       <GuestsSection orders={orders} menu={menu} password={password} />
 
       <Section id="prep" title="Prep lists">
-        <PrepTable title="Food" rows={prep.filter((p) => p.item.type === 'food')} qtyLabel="Sticks" />
-        <PrepTable title="Drinks to buy and chill" rows={prep.filter((p) => p.item.type === 'drink')} qtyLabel="Qty" />
+        {[
+          ['food', 'BBQ', 'Sticks'],
+          ['soup', 'Hotpot soup bases', 'Qty'],
+          ['hotpot', 'Hotpot items', 'Qty'],
+          ['snack', 'Snacks', 'Qty'],
+          ['drink', 'Drinks to buy and chill', 'Qty'],
+        ]
+          .filter(([type]) => prep.some((p) => p.item.type === type))
+          .map(([type, title, qty]) => (
+            <PrepTable key={type} title={title} rows={prep.filter((p) => p.item.type === type)} qtyLabel={qty} />
+          ))}
       </Section>
 
       <Section

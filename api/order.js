@@ -2,7 +2,7 @@
 // Checks the live menu (per-order limits and stock left), then saves it to the Google Sheet.
 // The final stock check happens inside the sheet under a lock, counting ALL orders, so two
 // guests can't both get the last sticks. The host is emailed every accepted order.
-import { countByType, describeCounts, maxAllowed } from '../src/data/menu.js';
+import { countByType, describeCounts, maxAllowed, TYPES, TYPE_ORDER } from '../src/data/menu.js';
 import { allowMethods, getBody, cleanText, isEmail } from './_lib/http.js';
 import { callSheet, sheetsConfigured } from './_lib/sheets.js';
 import { getLiveMenu } from './_lib/menu.js';
@@ -52,7 +52,7 @@ export function validateOrder(body, menu, left = {}) {
       );
     } else items[id] = qty;
   }
-  if (Object.keys(items).length === 0 && errors.length === 0) errors.push('Please choose at least one skewer or drink.');
+  if (Object.keys(items).length === 0 && errors.length === 0) errors.push('Please choose at least one item.');
 
   return { errors, order: { name, email, phone, notes, items } };
 }
@@ -96,8 +96,7 @@ export default async function handler(req, res) {
     Notes: order.notes,
   };
   for (const m of live.items) if (order.items[m.id]) record[m.name] = order.items[m.id];
-  record['Total sticks'] = counts.sticks;
-  record['Total drinks'] = counts.drinks;
+  for (const t of TYPE_ORDER) if (counts[t]) record[`Total ${TYPES[t].many}`] = counts[t];
   record['Items JSON'] = JSON.stringify(order.items);
 
   let result;

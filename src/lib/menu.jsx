@@ -1,16 +1,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { STARTING_MENU, FOOD_CATEGORIES, altName, maxAllowed } from '../data/menu.js';
+import { STARTING_MENU, FOOD_CATEGORIES, TYPE_ORDER, altName, maxAllowed } from '../data/menu.js';
 import { getJSON } from './api.js';
 
 const MenuContext = createContext(null);
 
 function build(items, left, live) {
   const MENU = items.map((m) => ({ ...m, alt: altName(m) }));
-  const FOOD = MENU.filter((m) => m.type === 'food');
-  const DRINKS = MENU.filter((m) => m.type === 'drink');
+  // items of each type: BY_TYPE.food (BBQ), .soup, .hotpot, .snack, .drink
+  const BY_TYPE = Object.fromEntries(TYPE_ORDER.map((t) => [t, MENU.filter((m) => m.type === t)]));
+  const FOOD = BY_TYPE.food;
   const extra = [...new Set(FOOD.map((m) => m.category))].filter((c) => !FOOD_CATEGORIES.includes(c));
   const categories = [...FOOD_CATEGORIES, ...extra].filter((c) => FOOD.some((m) => m.category === c));
-  return { MENU, FOOD, DRINKS, BY_ID: Object.fromEntries(MENU.map((m) => [m.id, m])), left: left || {}, live, categories };
+  return { MENU, BY_TYPE, BY_ID: Object.fromEntries(MENU.map((m) => [m.id, m])), left: left || {}, live, categories };
 }
 
 // Shows the starting menu straight away, then swaps in the live menu (with stock left)

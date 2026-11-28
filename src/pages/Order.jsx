@@ -4,7 +4,7 @@ import {
   Box, Container, Typography, TextField, Button, Paper, Alert, Divider, CircularProgress, Stack,
 } from '@mui/material';
 import QuantityStepper from '../components/QuantityStepper.jsx';
-import { countByType, describeCounts } from '../data/menu.js';
+import { countByType, describeCounts, isWide } from '../data/menu.js';
 import { useMenu } from '../lib/menu.jsx';
 import { EVENT } from '../data/event.js';
 import { useCart } from '../lib/cart.jsx';
@@ -41,7 +41,7 @@ function OrderRow({ item, qty, max, onChange }) {
         component={RouterLink}
         to={`/menu/${item.id}`}
         sx={{
-          bgcolor: item.type === 'drink' ? '#fff' : '#000', borderRadius: 1.5, overflow: 'hidden', height: item.type === 'drink' ? { xs: 72, sm: 84 } : { xs: 48, sm: 56 },
+          bgcolor: isWide(item) ? '#000' : '#fff', borderRadius: 1.5, overflow: 'hidden', height: isWide(item) ? { xs: 48, sm: 56 } : { xs: 72, sm: 84 },
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}
       >
@@ -75,7 +75,15 @@ function OrderRow({ item, qty, max, onChange }) {
 
 export default function Order() {
   const { items, setQty, totalSticks, clear } = useCart();
-  const { FOOD, DRINKS, BY_ID, maxFor, reload } = useMenu();
+  const { BY_TYPE, BY_ID, maxFor, reload } = useMenu();
+  // one section per type, in menu order; empty ones are hidden
+  const sections = [
+    ['food', 'Choose your BBQ skewers'],
+    ['soup', 'Choose your hotpot soup base'],
+    ['hotpot', 'Choose your hotpot items'],
+    ['snack', 'Choose your snacks'],
+    ['drink', 'Choose your drinks'],
+  ].filter(([type]) => (BY_TYPE[type] || []).length > 0);
   const counts = countByType(items, BY_ID);
   const [form, setForm] = useState(EMPTY_FORM);
   const [status, setStatus] = useState({ state: 'idle', error: '' });
@@ -87,7 +95,7 @@ export default function Order() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.name.trim()) return setStatus({ state: 'error', error: 'Please enter your name.' });
-    if (totalSticks === 0) return setStatus({ state: 'error', error: 'Please add at least one skewer or drink.' });
+    if (totalSticks === 0) return setStatus({ state: 'error', error: 'Please add at least one item.' });
 
     setStatus({ state: 'sending', error: '' });
     const result = await postJSON('/api/order', { ...form, items });
@@ -161,37 +169,27 @@ export default function Order() {
       </Typography>
 
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
-          <Typography variant="h4" gutterBottom>
-            1. Choose your food
-          </Typography>
-          {FOOD.map((item, i) => (
-            <React.Fragment key={item.id}>
-              {i > 0 && <Divider />}
-              <OrderRow item={item} qty={items[item.id] || 0} max={maxFor(item)} onChange={(q) => setQty(item.id, q)} />
-            </React.Fragment>
-          ))}
-        </Paper>
+        {sections.map(([type, title], n) => (
+          <Paper key={type} id={`order-${type}`} sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
+            <Typography variant="h4" gutterBottom>
+              {n + 1}. {title}
+            </Typography>
+            {BY_TYPE[type].map((item, i) => (
+              <React.Fragment key={item.id}>
+                {i > 0 && <Divider />}
+                <OrderRow item={item} qty={items[item.id] || 0} max={maxFor(item)} onChange={(q) => setQty(item.id, q)} />
+              </React.Fragment>
+            ))}
+          </Paper>
+        ))}
 
-        <Paper id="order-drinks" sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
-          <Typography variant="h4" gutterBottom>
-            2. Choose your drinks
-          </Typography>
-          {DRINKS.map((item, i) => (
-            <React.Fragment key={item.id}>
-              {i > 0 && <Divider />}
-              <OrderRow item={item} qty={items[item.id] || 0} max={maxFor(item)} onChange={(q) => setQty(item.id, q)} />
-            </React.Fragment>
-          ))}
-          <Divider sx={{ mb: 2 }} />
-          <Typography variant="h6" textAlign="right">
-            Total: {describeCounts(counts)}
-          </Typography>
-        </Paper>
+        <Typography variant="h6" textAlign="right" sx={{ mb: 3 }}>
+          Total: {describeCounts(counts)}
+        </Typography>
 
         <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
           <Typography variant="h4" gutterBottom>
-            3. Your details
+            {sections.length + 1}. Your details
           </Typography>
           <TextField fullWidth label="Your name" name="name" value={form.name} onChange={handleChange} required margin="normal" autoComplete="name" inputProps={{ maxLength: 80 }} />
           <TextField fullWidth label="Contact number (optional)" name="phone" type="tel" value={form.phone} onChange={handleChange} margin="normal" autoComplete="tel" inputProps={{ maxLength: 30 }} />
