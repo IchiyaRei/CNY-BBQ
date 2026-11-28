@@ -106,7 +106,7 @@ function toForm(item) {
   };
 }
 
-const TAG_SUGGESTIONS = ['Spicy', 'Lucky', 'Premium', 'Popular', 'Limited', 'Vegetarian', 'Contains nuts', '18+', 'Alcoholic'];
+const TAG_SUGGESTIONS = ['Spicy', 'No Sugar', 'Less Sugar', 'Premium', 'Popular', 'Limited', 'Vegetarian', 'Contains Nuts', '18+', 'Alcoholic'];
 const splitTags = (text) => String(text || '').split(',').map((t) => t.trim()).filter(Boolean);
 
 function ItemDialog({ open, item, ordered, categories, password, onClose, onSaved }) {
