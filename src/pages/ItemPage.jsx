@@ -53,8 +53,7 @@ export default function ItemPage() {
         <Container maxWidth="lg" disableGutters>
           <SkewerImage
             item={item}
-            height={wide ? { xs: 180, sm: 280, md: 360 } : { xs: 320, sm: 420, md: 480 }}
-            zoom={wide ? 1.25 : 1}
+            height={{ xs: 320, sm: 420, md: 480 }}
             rounded={false}
           />
         </Container>

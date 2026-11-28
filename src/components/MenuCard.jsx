@@ -32,7 +32,7 @@ export default function MenuCard({ item }) {
   return (
     <Card sx={{ display: 'flex', flexDirection: 'column', height: '100%', opacity: soldOut ? 0.65 : 1 }}>
       <CardActionArea component={RouterLink} to={`/menu/${item.id}`} sx={{ flex: 1, alignItems: 'stretch' }}>
-        <SkewerImage item={item} height={wide ? 120 : 220} rounded={false} />
+        <SkewerImage item={item} height={220} rounded={false} />
         <CardContent>
           <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1, minHeight: 24 }}>
             <StockChip item={item} />
