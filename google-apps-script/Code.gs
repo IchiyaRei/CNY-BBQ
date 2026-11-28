@@ -257,5 +257,10 @@ function json_(obj) {
 }
 
 function authorizeDrive() {
-  DriveApp.getRootFolder();
+  const it = DriveApp.getFoldersByName(PHOTO_FOLDER);
+  const folder = it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_FOLDER);
+  const test = folder.createFile('permission-test.txt', 'ok');
+  test.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  test.setTrashed(true);
+  Logger.log('Drive OK: ' + folder.getName());
 }
