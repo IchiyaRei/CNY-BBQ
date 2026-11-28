@@ -106,6 +106,9 @@ function toForm(item) {
   };
 }
 
+const TAG_SUGGESTIONS = ['Spicy', 'Lucky', 'Premium', 'Popular', 'Limited', 'Vegetarian', 'Contains nuts', '18+', 'Alcoholic'];
+const splitTags = (text) => String(text || '').split(',').map((t) => t.trim()).filter(Boolean);
+
 function ItemDialog({ open, item, ordered, categories, password, onClose, onSaved }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [photo, setPhoto] = useState(null);
@@ -196,7 +199,20 @@ function ItemDialog({ open, item, ordered, categories, password, onClose, onSave
           <TextField label="Name (English) *" value={form.name} onChange={set('name')} inputProps={{ maxLength: 80 }} />
           <TextField label="Chinese name (optional)" value={form.zh} onChange={set('zh')} inputProps={{ maxLength: 40 }} />
           <TextField label="Japanese name (optional)" value={form.ja} onChange={set('ja')} inputProps={{ maxLength: 60 }} helperText="Roman letters, e.g. Tebasaki" />
-          <TextField label="Tags (optional)" value={form.tags} onChange={set('tags')} helperText="Comma separated, e.g. Spicy, Lucky, 18+" />
+          <Autocomplete
+            multiple
+            freeSolo
+            autoSelect
+            options={TAG_SUGGESTIONS}
+            value={splitTags(form.tags)}
+            onChange={(_, list) => setForm((f) => ({ ...f, tags: [...new Set(list.map((t) => t.trim()).filter(Boolean))].slice(0, 8).join(', ') }))}
+            renderTags={(list, getTagProps) =>
+              list.map((tag, i) => <Chip size="small" label={tag} {...getTagProps({ index: i })} key={tag} />)
+            }
+            renderInput={(params) => (
+              <TextField {...params} label="Tags (optional)" helperText="Pick from the list, or type one and press Enter. Click × to remove." />
+            )}
+          />
           <TextField
             label="Description *"
             value={form.description}
@@ -256,7 +272,7 @@ function ItemDialog({ open, item, ordered, categories, password, onClose, onSave
 }
 
 // ------------------------------- menu items -------------------------------
-function MenuItemsSection({ menu, left, orderedById, password, onChanged }) {
+function MenuItemsSection({ menu, left, orderedById, password, onSaved, onDeleted }) {
   const [editing, setEditing] = useState(null); // null = closed, {} = new, item = edit
   const [deleting, setDeleting] = useState(null);
   const [status, setStatus] = useState({ state: 'idle', text: '' });
@@ -270,8 +286,8 @@ function MenuItemsSection({ menu, left, orderedById, password, onChanged }) {
     const result = await postJSON('/api/admin-menu', { action: 'delete', id: deleting.id }, { 'x-admin-password': password });
     if (!result.ok) return setStatus({ state: 'error', text: result.error });
     setStatus({ state: 'done', text: `${deleting.name} deleted.` });
+    onDeleted(deleting.id);
     setDeleting(null);
-    onChanged();
   };
 
   return (
@@ -319,6 +335,11 @@ function MenuItemsSection({ menu, left, orderedById, password, onChanged }) {
                   <TableCell>
                     <Typography variant="body2">{typeInfo(m.type).label}</Typography>
                     <Typography variant="caption" color="text.secondary">{m.category}</Typography>
+                    {m.tags && m.tags.length > 0 && (
+                      <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
+                        {m.tags.map((t) => <Chip key={t} label={t} size="small" variant="outlined" />)}
+                      </Stack>
+                    )}
                   </TableCell>
                   <TableCell align="right">{m.maxPerOrder === 0 ? <Chip size="small" label="Off" /> : m.maxPerOrder}</TableCell>
                   <TableCell align="right">{m.stock === null ? '∞' : m.stock}</TableCell>
@@ -347,7 +368,7 @@ function MenuItemsSection({ menu, left, orderedById, password, onChanged }) {
         onSaved={(saved) => {
           setEditing(null);
           setStatus({ state: 'done', text: `${saved.name} saved.` });
-          onChanged();
+          onSaved(saved);
         }}
       />
 
@@ -569,6 +590,26 @@ export default function Admin() {
     menuCtx.reload();
   };
 
+  // After an edit, update the dashboard straight away (no waiting for the Google Sheet),
+  // then re-read everything in the background so the numbers are exact.
+  const itemSaved = (saved) => {
+    setData((d) => {
+      if (!d) return d;
+      const exists = d.menu.some((m) => m.id === saved.id);
+      const nextMenu = exists ? d.menu.map((m) => (m.id === saved.id ? saved : m)) : [...d.menu, saved];
+      const nextLeft = { ...d.left };
+      if (saved.stock === null || saved.stock === undefined) nextLeft[saved.id] = null;
+      else nextLeft[saved.id] = Math.max(0, saved.stock - (orderedById[saved.id] || 0));
+      return { ...d, menu: nextMenu, left: nextLeft };
+    });
+    refreshAll();
+  };
+
+  const itemDeleted = (id) => {
+    setData((d) => (d ? { ...d, menu: d.menu.filter((m) => m.id !== id) } : d));
+    refreshAll();
+  };
+
   const downloadCsv = () => {
     const blob = new Blob(['﻿' + ordersToCsv(orders, menu)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -600,7 +641,7 @@ export default function Admin() {
         <Box>
           <Typography variant="h2">Host dashboard</Typography>
           <Typography variant="body2" color="text.secondary">
-            {updatedAt ? `Updated ${updatedAt.toLocaleTimeString('en-SG')}` : ''}
+            {loading ? 'Updating...' : updatedAt ? `Updated ${updatedAt.toLocaleTimeString('en-SG')}` : ''}
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
@@ -626,7 +667,14 @@ export default function Admin() {
         <Stat label="Drinks" value={totalOf('drink')} />
       </Box>
 
-      <MenuItemsSection menu={menu} left={data.left} orderedById={orderedById} password={password} onChanged={refreshAll} />
+      <MenuItemsSection
+        menu={menu}
+        left={data.left}
+        orderedById={orderedById}
+        password={password}
+        onSaved={itemSaved}
+        onDeleted={itemDeleted}
+      />
 
       <GuestsSection orders={orders} menu={menu} password={password} />
 
