@@ -54,7 +54,7 @@ const STARTING_ITEMS = [
     ja: 'Kumin Momo',
     type: 'food',
     category: 'Chicken',
-    image: null, // add /images/cumin-chicken.jpg when you have the photo
+    image: '/images/cumin-chicken.jpg',
     onStick: '3 to 4 skin-on chicken thigh cubes',
     seasoning: 'Cumin, chilli flakes, salt and sesame',
     description:
@@ -70,7 +70,7 @@ const STARTING_ITEMS = [
     ja: 'Tebasaki',
     type: 'food',
     category: 'Chicken',
-    image: null, // add /images/cumin-chicken-wings.jpg when you have the photo
+    image: '/images/cumin-chicken-wings.jpg',
     onStick: '2 chicken mid-joint wings, side by side',
     seasoning: 'Soy, honey and garlic marinade, finished with cumin and chilli',
     description:
