@@ -1,10 +1,10 @@
 // POST /api/admin-summary  (admin password required)
-// Emails the host every guest's combined order ("Grace" + "Grace Tan" = one person).
+// Emails the host a table of every guest's combined order ("Grace" + "Grace Tan" = one person).
 import { allowMethods, passwordMatches } from './_lib/http.js';
 import { sheetsConfigured } from './_lib/sheets.js';
 import { sendEmail, emailConfigured, hostEmail } from './_lib/email.js';
 import { readAllOrders } from './orders.js';
-import { groupGuests, guestListText } from '../src/lib/guests.js';
+import { groupGuests, guestListText, guestListHtml } from '../src/lib/guests.js';
 
 export default async function handler(req, res) {
   if (!allowMethods(req, res, ['POST'])) return;
@@ -19,8 +19,10 @@ export default async function handler(req, res) {
     if (!orders.length) return res.status(400).json({ ok: false, error: 'There are no orders yet.' });
     const groups = groupGuests([...orders].reverse()); // oldest first, so names appear in order placed
     const when = new Intl.DateTimeFormat('en-SG', { timeZone: 'Asia/Singapore', dateStyle: 'medium', timeStyle: 'short' }).format(new Date());
-    const text = guestListText(groups, menu, { title: `CNY BBQ orders by guest (as of ${when})` });
-    await sendEmail({ to: hostEmail(), subject: `CNY BBQ: orders by guest (${groups.length} guests)`, text });
+    const title = `CNY BBQ orders by guest (as of ${when})`;
+    const text = guestListText(groups, menu, { title });  // fallback for mail apps that can't show tables
+    const html = guestListHtml(groups, menu, { title });
+    await sendEmail({ to: hostEmail(), subject: `CNY BBQ: orders by guest (${groups.length} guests)`, text, html });
     return res.status(200).json({ ok: true, guests: groups.length, sentTo: hostEmail() });
   } catch (err) {
     console.error('Summary email failed:', err);

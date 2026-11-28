@@ -371,11 +371,14 @@ function MenuItemsSection({ menu, left, orderedById, password, onChanged }) {
 // ------------------------------- by guest -------------------------------
 function GuestsSection({ orders, menu, password }) {
   const [status, setStatus] = useState({ state: 'idle', text: '' });
+  const [confirming, setConfirming] = useState(false);
   const byId = useMemo(() => Object.fromEntries(menu.map((m) => [m.id, m])), [menu]);
   const groups = useMemo(() => groupGuests([...orders].reverse()), [orders]);
   const flagged = groups.filter((g) => g.couldBe.length).length;
+  const merged = groups.filter((g) => g.alsoAs.length);
 
   const emailList = async () => {
+    setConfirming(false);
     setStatus({ state: 'sending', text: 'Sending...' });
     const result = await postJSON('/api/admin-summary', {}, { 'x-admin-password': password });
     setStatus(result.ok
@@ -388,11 +391,36 @@ function GuestsSection({ orders, menu, password }) {
       id="by-guest"
       title={`By guest (${groups.length})`}
       action={
-        <Button variant="contained" onClick={emailList} disabled={status.state === 'sending' || !orders.length}>
+        <Button variant="contained" onClick={() => setConfirming(true)} disabled={status.state === 'sending' || !orders.length}>
           {status.state === 'sending' ? 'Sending...' : 'Email me this list'}
         </Button>
       }
     >
+      <Dialog open={confirming} onClose={() => setConfirming(false)} fullWidth maxWidth="sm">
+        <DialogTitle>Email the order list?</DialogTitle>
+        <DialogContent dividers>
+          <Typography gutterBottom>
+            This emails you a table of every item ordered, grouped by guest: {groups.length} guest{groups.length === 1 ? '' : 's'} from {orders.length} order{orders.length === 1 ? '' : 's'}, plus the total of each item.
+          </Typography>
+          {merged.length > 0 && (
+            <>
+              <Typography fontWeight={700} sx={{ mt: 1.5 }}>Names combined as one person:</Typography>
+              {merged.map((g) => (
+                <Typography key={g.orders[0].id} variant="body2">{g.name} = {g.alsoAs.join(', ')}</Typography>
+              ))}
+            </>
+          )}
+          {flagged > 0 && (
+            <Alert severity="warning" sx={{ mt: 1.5 }}>
+              {flagged} name(s) could match more than one guest, so they're kept separate and marked CHECK in the email.
+            </Alert>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirming(false)} color="inherit">Cancel</Button>
+          <Button variant="contained" onClick={emailList}>Send email</Button>
+        </DialogActions>
+      </Dialog>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         Each guest&apos;s orders combined. Orders count as the same person when they share an email or phone number,
         or when one name is inside exactly one other guest&apos;s name (&quot;Grace&quot; = &quot;Grace Tan&quot;).

@@ -115,7 +115,7 @@ export default function Order() {
     };
     saveMyOrder(record);
     setMyOrders(getMyOrders());
-    setConfirmed({ ...record, emailed: Boolean(result.emailed), saved: Boolean(result.saved) });
+    setConfirmed({ ...record, emailed: Boolean(result.emailed), guestEmailed: Boolean(result.guestEmailed), guestEmail: form.email.trim(), saved: Boolean(result.saved) });
     clear();
     setForm(EMPTY_FORM);
     setStatus({ state: 'idle', error: '' });
@@ -136,6 +136,7 @@ export default function Order() {
             {confirmed.emailed
               ? 'Your order has been emailed to the host.'
               : 'Your order has been saved and the host will see it.'}
+            {confirmed.guestEmailed && ` A copy has been sent to ${confirmed.guestEmail} (check your spam folder if it's not there).`}
           </Alert>
           <Box sx={{ textAlign: 'left', display: 'inline-block', mb: 2 }}>
             <ItemLines items={confirmed.items} />

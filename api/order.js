@@ -122,6 +122,7 @@ export default async function handler(req, res) {
   }
 
   let emailed = false;
+  let guestEmailed = false;
   if (emailConfigured()) {
     try {
       await sendEmail({
@@ -156,11 +157,12 @@ export default async function handler(req, res) {
             'Need to change something? Just reply to this email.'].join('\n'),
           replyTo: hostEmail(),
         });
+        guestEmailed = true;
       } catch (err) {
         console.error('Guest confirmation failed:', err);
       }
     }
   }
 
-  return res.status(200).json({ ok: true, orderId, saved: true, emailed, summary });
+  return res.status(200).json({ ok: true, orderId, saved: true, emailed, guestEmailed, summary });
 }
