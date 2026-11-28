@@ -4,7 +4,7 @@ import {
   Box, Container, Typography, TextField, Button, Paper, Alert, Divider, CircularProgress, Stack,
 } from '@mui/material';
 import QuantityStepper from '../components/QuantityStepper.jsx';
-import { MENU, MENU_BY_ID } from '../data/menu.js';
+import { MENU, MENU_BY_ID, FOOD, DRINKS, countByType, describeCounts } from '../data/menu.js';
 import { EVENT } from '../data/event.js';
 import { useCart } from '../lib/cart.jsx';
 import { postJSON } from '../lib/api.js';
@@ -20,7 +20,7 @@ function ItemLines({ items }) {
   ));
 }
 
-function OrderRow({ item, qty, onChange }) {
+function OrderRow({ item, qty, max, onChange }) {
   return (
     <Box
       sx={{
@@ -34,26 +34,41 @@ function OrderRow({ item, qty, onChange }) {
       <Box
         component={RouterLink}
         to={`/menu/${item.id}`}
-        sx={{ bgcolor: '#0b0b0b', borderRadius: 1.5, overflow: 'hidden', height: { xs: 48, sm: 56 }, display: 'flex', alignItems: 'center' }}
+        sx={{
+          bgcolor: '#000', borderRadius: 1.5, overflow: 'hidden', height: item.type === 'drink' ? { xs: 72, sm: 84 } : { xs: 48, sm: 56 },
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }}
       >
-        <Box component="img" src={item.image} alt={item.name} loading="lazy" sx={{ width: '100%', display: 'block' }} />
+        {item.image ? (
+          <Box
+            component="img"
+            src={item.image}
+            alt={item.name}
+            loading="lazy"
+            sx={item.type === 'drink' ? { height: '90%', width: 'auto', display: 'block' } : { width: '100%', display: 'block' }}
+          />
+        ) : (
+          <Typography variant="caption" color="text.secondary">No photo</Typography>
+        )}
       </Box>
       <Box>
         <Typography fontWeight={600}>{item.name}</Typography>
         <Typography variant="body2" color="text.secondary">
           {item.onStick}
           {item.limitedTotal ? ` · Limited (${item.limitedTotal} sticks total)` : ''}
+          {max === 0 ? ' · Not available' : ` · Max ${max}`}
         </Typography>
       </Box>
       <Box sx={{ gridColumn: { xs: '2', sm: 'auto' } }}>
-        <QuantityStepper value={qty} max={item.maxPerGuest} onChange={onChange} label={item.name} />
+        <QuantityStepper value={qty} max={max} onChange={onChange} label={item.name} />
       </Box>
     </Box>
   );
 }
 
 export default function Order() {
-  const { items, setQty, totalSticks, clear } = useCart();
+  const { items, setQty, totalSticks, clear, limitOf } = useCart();
+  const counts = countByType(items);
   const [form, setForm] = useState(EMPTY_FORM);
   const [status, setStatus] = useState({ state: 'idle', error: '' });
   const [confirmed, setConfirmed] = useState(null);
@@ -64,7 +79,7 @@ export default function Order() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.name.trim()) return setStatus({ state: 'error', error: 'Please enter your name.' });
-    if (totalSticks === 0) return setStatus({ state: 'error', error: 'Please add at least one skewer.' });
+    if (totalSticks === 0) return setStatus({ state: 'error', error: 'Please add at least one skewer or drink.' });
 
     setStatus({ state: 'sending', error: '' });
     const result = await postJSON('/api/order', { ...form, items });
@@ -75,6 +90,7 @@ export default function Order() {
       name: form.name.trim(),
       items: { ...items },
       totalSticks,
+      summary: describeCounts(counts),
       at: new Date().toISOString(),
     };
     saveMyOrder(record);
@@ -104,7 +120,7 @@ export default function Order() {
           <Box sx={{ textAlign: 'left', display: 'inline-block', mb: 2 }}>
             <ItemLines items={confirmed.items} />
             <Typography variant="body2" fontWeight={700} sx={{ mt: 1 }}>
-              Total: {confirmed.totalSticks} sticks
+              Total: {confirmed.summary || `${confirmed.totalSticks} items`}
             </Typography>
           </Box>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
@@ -135,23 +151,35 @@ export default function Order() {
       <Box component="form" onSubmit={handleSubmit} noValidate>
         <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
           <Typography variant="h4" gutterBottom>
-            1. Choose your skewers
+            1. Choose your food
           </Typography>
-          {MENU.map((item, i) => (
+          {FOOD.map((item, i) => (
             <React.Fragment key={item.id}>
               {i > 0 && <Divider />}
-              <OrderRow item={item} qty={items[item.id] || 0} onChange={(q) => setQty(item.id, q)} />
+              <OrderRow item={item} qty={items[item.id] || 0} max={limitOf(item)} onChange={(q) => setQty(item.id, q)} />
+            </React.Fragment>
+          ))}
+        </Paper>
+
+        <Paper id="order-drinks" sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
+          <Typography variant="h4" gutterBottom>
+            2. Choose your drinks
+          </Typography>
+          {DRINKS.map((item, i) => (
+            <React.Fragment key={item.id}>
+              {i > 0 && <Divider />}
+              <OrderRow item={item} qty={items[item.id] || 0} max={limitOf(item)} onChange={(q) => setQty(item.id, q)} />
             </React.Fragment>
           ))}
           <Divider sx={{ mb: 2 }} />
           <Typography variant="h6" textAlign="right">
-            Total: {totalSticks} {totalSticks === 1 ? 'stick' : 'sticks'}
+            Total: {describeCounts(counts)}
           </Typography>
         </Paper>
 
         <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
           <Typography variant="h4" gutterBottom>
-            2. Your details
+            3. Your details
           </Typography>
           <TextField fullWidth label="Your name" name="name" value={form.name} onChange={handleChange} required margin="normal" autoComplete="name" inputProps={{ maxLength: 80 }} />
           <TextField fullWidth label="Contact number (optional)" name="phone" type="tel" value={form.phone} onChange={handleChange} margin="normal" autoComplete="tel" inputProps={{ maxLength: 30 }} />
@@ -187,7 +215,7 @@ export default function Order() {
           disabled={status.state === 'sending'}
           startIcon={status.state === 'sending' ? <CircularProgress size={18} color="inherit" /> : null}
         >
-          {status.state === 'sending' ? 'Sending your order...' : `Send my order (${totalSticks} sticks)`}
+          {status.state === 'sending' ? 'Sending your order...' : `Send my order (${describeCounts(counts)})`}
         </Button>
       </Box>
 
@@ -199,7 +227,7 @@ export default function Order() {
           {myOrders.map((o) => (
             <Paper key={o.orderId} sx={{ p: 2, mb: 1.5 }}>
               <Typography fontWeight={700}>
-                {o.orderId} · {o.name} · {o.totalSticks} sticks
+                {o.orderId} · {o.name} · {o.summary || `${o.totalSticks} items`}
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 {new Date(o.at).toLocaleString('en-SG')}

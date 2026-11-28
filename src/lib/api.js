@@ -26,10 +26,10 @@ async function request(url, options) {
   }
 }
 
-export function postJSON(url, body) {
+export function postJSON(url, body, headers = {}) {
   return request(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
 }

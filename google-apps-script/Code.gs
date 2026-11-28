@@ -47,7 +47,53 @@ function doPost(e) {
     return json_({ ok: true, rows: rows });
   }
 
+  if (body.action === 'getLimits') {
+    return json_({ ok: true, limits: readLimits_() });
+  }
+
+  if (body.action === 'setLimits') {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      writeLimits_(body.limits || {}, body.names || {});
+    } finally {
+      lock.releaseLock();
+    }
+    return json_({ ok: true });
+  }
+
   return json_({ ok: false, error: 'Unknown action' });
+}
+
+// ---- Order limits: one row per item in a "Limits" tab (you can also edit it by hand) ----
+const LIMITS_SHEET = 'Limits';
+
+function limitsSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName(LIMITS_SHEET) || ss.insertSheet(LIMITS_SHEET);
+}
+
+function readLimits_() {
+  const values = limitsSheet_().getDataRange().getValues();
+  const limits = {};
+  values.slice(1).forEach(function (r) {
+    const id = String(r[0] || '').trim();
+    const n = Number(r[2]);
+    if (id && r[2] !== '' && Number.isInteger(n) && n >= 0) limits[id] = n;
+  });
+  return limits;
+}
+
+function writeLimits_(limits, names) {
+  const sheet = limitsSheet_();
+  sheet.clearContents();
+  const rows = [['Item ID', 'Item', 'Max per order (blank = default, 0 = not available)']];
+  Object.keys(names).forEach(function (id) {
+    rows.push([id, names[id], id in limits ? limits[id] : '']);
+  });
+  sheet.getRange(1, 1, rows.length, 3).setValues(rows);
+  sheet.getRange(1, 1, 1, 3).setFontWeight('bold');
+  sheet.setFrozenRows(1);
 }
 
 // Visiting the URL in a browser just shows this (no data is ever returned on GET)

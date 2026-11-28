@@ -1,21 +1,20 @@
 import React from 'react';
-import { Link as RouterLink, NavLink } from 'react-router-dom';
+import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { AppBar, Toolbar, Box, Button, Badge, Container, Typography, Link } from '@mui/material';
 import { useCart } from '../lib/cart.jsx';
 import { EVENT } from '../data/event.js';
 
-function NavButton({ to, children }) {
+function NavButton({ to, active, children }) {
   return (
     <Button
-      component={NavLink}
+      component={RouterLink}
       to={to}
-      end
       color="inherit"
       sx={{
-        px: { xs: 1, sm: 1.5 },
+        px: { xs: 0.75, sm: 1.5 },
         minWidth: 0,
-        opacity: 0.85,
-        '&.active': { opacity: 1, color: 'secondary.main' },
+        opacity: active ? 1 : 0.85,
+        color: active ? 'secondary.main' : 'inherit',
       }}
     >
       {children}
@@ -25,6 +24,8 @@ function NavButton({ to, children }) {
 
 export default function Layout({ children }) {
   const { totalSticks } = useCart();
+  const { pathname, hash } = useLocation();
+  const onMenu = pathname === '/';
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -42,19 +43,20 @@ export default function Layout({ children }) {
           <Typography
             component={RouterLink}
             to="/"
-            sx={{ color: 'secondary.main', textDecoration: 'none', fontWeight: 700, fontSize: { xs: 16, sm: 18 }, mr: 'auto' }}
+            sx={{ color: 'secondary.main', textDecoration: 'none', fontWeight: 700, fontSize: { xs: 15, sm: 18 }, mr: 'auto' }}
           >
-            福 {EVENT.title}
+            福<Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}> {EVENT.title}</Box>
           </Typography>
-          <NavButton to="/">Menu</NavButton>
-          <NavButton to="/order">
+          <NavButton to="/#food" active={onMenu && hash !== '#drinks'}>Food</NavButton>
+          <NavButton to="/#drinks" active={onMenu && hash === '#drinks'}>Drinks</NavButton>
+          <NavButton to="/order" active={pathname === '/order'}>
             <Badge badgeContent={totalSticks} color="primary" max={99}>
               <Box component="span" sx={{ pr: totalSticks ? 1.2 : 0 }}>
                 Order
               </Box>
             </Badge>
           </NavButton>
-          <NavButton to="/contact">Contact</NavButton>
+          <NavButton to="/contact" active={pathname === '/contact'}>Contact</NavButton>
         </Toolbar>
       </AppBar>
 

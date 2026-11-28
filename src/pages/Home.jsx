@@ -1,15 +1,20 @@
 import React, { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
-import { Box, Container, Typography, Button, Chip, Stack } from '@mui/material';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
+import { Box, Container, Typography, Button, Chip, Stack, Tabs, Tab } from '@mui/material';
 import MenuCard from '../components/MenuCard.jsx';
-import { MENU, CATEGORIES } from '../data/menu.js';
+import { FOOD, DRINKS, CATEGORIES, countByType, describeCounts } from '../data/menu.js';
 import { EVENT } from '../data/event.js';
 import { useCart } from '../lib/cart.jsx';
 
+// The menu has two pages, picked by the address: /#food (default) and /#drinks
 export default function Home() {
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const page = hash === '#drinks' ? 'drinks' : 'food';
   const [category, setCategory] = useState('All');
-  const { totalSticks } = useCart();
-  const shown = category === 'All' ? MENU : MENU.filter((m) => m.category === category);
+  const { items, totalSticks } = useCart();
+
+  const shown = page === 'drinks' ? DRINKS : category === 'All' ? FOOD : FOOD.filter((m) => m.category === category);
 
   return (
     <>
@@ -40,40 +45,61 @@ export default function Home() {
           </Stack>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} justifyContent="center">
             <Button component={RouterLink} to="/order" variant="contained" size="large">
-              {totalSticks ? `Review my order (${totalSticks} sticks)` : 'Place my order'}
+              {totalSticks ? `Review my order (${describeCounts(countByType(items))})` : 'Place my order'}
             </Button>
-            <Button href="#menu" variant="outlined" color="secondary" size="large">
-              See the menu
+            <Button component={RouterLink} to="/#food" variant="outlined" color="secondary" size="large">
+              Food
+            </Button>
+            <Button component={RouterLink} to="/#drinks" variant="outlined" color="secondary" size="large">
+              Drinks
             </Button>
           </Stack>
         </Container>
       </Box>
 
-      <Container id="menu" sx={{ py: 6, scrollMarginTop: 64 }}>
+      <Container id={page} sx={{ py: 5, scrollMarginTop: 64 }}>
+        <Tabs
+          value={page}
+          onChange={(_, value) => navigate(`/#${value}`)}
+          textColor="secondary"
+          indicatorColor="secondary"
+          sx={{ mb: 3, borderBottom: '1px solid', borderColor: 'divider' }}
+        >
+          <Tab value="food" label={`Food (${FOOD.length})`} />
+          <Tab value="drinks" label={`Drinks (${DRINKS.length})`} />
+        </Tabs>
+
         <Typography variant="h2" gutterBottom>
-          The menu
+          {page === 'drinks' ? 'Drinks' : 'Food'}
         </Typography>
         <Typography color="text.secondary" sx={{ mb: 3 }}>
-          Tap a skewer to see it up close. Add sticks as you go, then send your order.
+          {page === 'drinks'
+            ? 'All served chilled. Add them to your order along with your skewers.'
+            : 'Tap a skewer to see it up close. Add sticks as you go, then send your order.'}
         </Typography>
 
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 3 }}>
-          {['All', ...CATEGORIES].map((c) => (
-            <Chip
-              key={c}
-              label={c}
-              onClick={() => setCategory(c)}
-              color={category === c ? 'secondary' : 'default'}
-              variant={category === c ? 'filled' : 'outlined'}
-            />
-          ))}
-        </Stack>
+        {page === 'food' && (
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 3 }}>
+            {['All', ...CATEGORIES].map((c) => (
+              <Chip
+                key={c}
+                label={c}
+                onClick={() => setCategory(c)}
+                color={category === c ? 'secondary' : 'default'}
+                variant={category === c ? 'filled' : 'outlined'}
+              />
+            ))}
+          </Stack>
+        )}
 
         <Box
           sx={{
             display: 'grid',
             gap: 2.5,
-            gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
+            gridTemplateColumns:
+              page === 'drinks'
+                ? { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(4, 1fr)' }
+                : { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
           }}
         >
           {shown.map((item) => (

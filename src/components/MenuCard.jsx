@@ -3,18 +3,23 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Card, CardActionArea, CardContent, Typography, Box, Chip, Button } from '@mui/material';
 import SkewerImage from './SkewerImage.jsx';
 import { useCart } from '../lib/cart.jsx';
+import { unitWord } from '../data/menu.js';
 
-const TAG_COLOURS = { Lucky: 'secondary', Premium: 'secondary', Spicy: 'primary', Limited: 'primary' };
+const TAG_COLOURS = {
+  Lucky: 'secondary', Premium: 'secondary', Spicy: 'primary', Limited: 'primary', '18+': 'primary', Alcoholic: 'primary',
+};
 
 export default function MenuCard({ item }) {
-  const { items, add } = useCart();
+  const { items, add, limitOf } = useCart();
   const inCart = items[item.id] || 0;
-  const full = inCart >= item.maxPerGuest;
+  const max = limitOf(item);
+  const full = inCart >= max;
+  const isDrink = item.type === 'drink';
 
   return (
     <Card sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <CardActionArea component={RouterLink} to={`/menu/${item.id}`} sx={{ flex: 1, alignItems: 'stretch' }}>
-        <SkewerImage item={item} height={120} rounded={false} zoom={1.05} />
+        <SkewerImage item={item} height={isDrink ? 220 : 120} rounded={false} zoom={isDrink ? 1 : 1.05} />
         <CardContent>
           <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1, minHeight: 24 }}>
             {item.tags.map((tag) => (
@@ -37,7 +42,7 @@ export default function MenuCard({ item }) {
           {inCart ? `${inCart} in your order` : ' '}
         </Typography>
         <Button variant="contained" size="small" onClick={() => add(item.id)} disabled={full}>
-          {full ? 'Max reached' : 'Add 1 stick'}
+          {max === 0 ? 'Not available' : full ? 'Max reached' : isDrink ? 'Add 1' : `Add 1 ${unitWord(item, 1)}`}
         </Button>
       </Box>
     </Card>

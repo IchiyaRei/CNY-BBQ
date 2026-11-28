@@ -1,7 +1,8 @@
 // POST /api/order  -> a guest places an order
 // Saves the order to the Google Sheet AND emails it to the host.
 // The order counts as received if at least one of the two works.
-import { MENU, MENU_BY_ID } from '../src/data/menu.js';
+import { MENU, MENU_BY_ID, countByType, describeCounts, limitFor } from '../src/data/menu.js';
+import { getOverrides } from './_lib/limits.js';
 import { allowMethods, getBody, cleanText, isEmail } from './_lib/http.js';
 import { appendRecord, sheetsConfigured } from './_lib/sheets.js';
 import { sendEmail, emailConfigured, hostEmail, canEmailGuests } from './_lib/email.js';
@@ -20,7 +21,7 @@ function sgTime(date) {
   }).format(date);
 }
 
-export function validateOrder(body) {
+export function validateOrder(body, limitOverrides = {}) {
   const errors = [];
   const name = cleanText(body.name, 80);
   const email = cleanText(body.email, 120);
@@ -36,13 +37,19 @@ export function validateOrder(body) {
     const item = MENU_BY_ID[id];
     const qty = Number(value);
     if (!item || !Number.isInteger(qty) || qty <= 0) continue;
-    if (qty > item.maxPerGuest) {
-      errors.push(`${item.name}: at most ${item.maxPerGuest} sticks per order.`);
+    const max = limitFor(item, limitOverrides);
+    if (max === 0) {
+      errors.push(`${item.name} is not available.`);
+      continue;
+    }
+    if (qty > max) {
+      const unit = item.type === 'drink' ? '' : max === 1 ? ' stick' : ' sticks';
+      errors.push(`${item.name}: at most ${max}${unit} per order.`);
       continue;
     }
     items[id] = qty;
   }
-  if (Object.keys(items).length === 0) errors.push('Please choose at least one skewer.');
+  if (Object.keys(items).length === 0) errors.push('Please choose at least one skewer or drink.');
 
   return { errors, order: { name, email, phone, notes, items } };
 }
@@ -60,12 +67,20 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, orderId: 'CNY-THANKS' });
   }
 
-  const { errors, order } = validateOrder(body);
+  let limitOverrides = {};
+  try {
+    limitOverrides = await getOverrides();
+  } catch (err) {
+    console.error('Could not read limits, using starting limits:', err);
+  }
+  const { errors, order } = validateOrder(body, limitOverrides);
   if (errors.length) return res.status(400).json({ ok: false, error: errors.join(' ') });
 
   const orderId = makeOrderId();
   const now = new Date();
   const totalSticks = Object.values(order.items).reduce((a, b) => a + b, 0);
+  const counts = countByType(order.items);
+  const summary = describeCounts(counts);
   const lines = orderSummaryLines(order.items);
 
   // One row per order; one column per menu item so the sheet is easy to read
@@ -79,7 +94,8 @@ export default async function handler(req, res) {
     Notes: order.notes,
   };
   for (const item of MENU) record[item.name] = order.items[item.id] || 0;
-  record['Total sticks'] = totalSticks;
+  record['Total sticks'] = counts.sticks;
+  record['Total drinks'] = counts.drinks;
   record['Items JSON'] = JSON.stringify(order.items);
 
   const warnings = [];
@@ -106,7 +122,7 @@ export default async function handler(req, res) {
       `Phone: ${order.phone || '-'}`,
       '',
       ...lines,
-      `Total: ${totalSticks} sticks`,
+      `Total: ${summary}`,
       '',
       `Notes: ${order.notes || '-'}`,
       '',
@@ -115,7 +131,7 @@ export default async function handler(req, res) {
     try {
       await sendEmail({
         to: hostEmail(),
-        subject: `CNY BBQ order ${orderId} from ${order.name} (${totalSticks} sticks)`,
+        subject: `CNY BBQ order ${orderId} from ${order.name} (${summary})`,
         text,
         replyTo: order.email || undefined,
       });
@@ -136,7 +152,7 @@ export default async function handler(req, res) {
             'Thanks for your order! Here is what we have down for you:',
             '',
             ...lines,
-            `Total: ${totalSticks} sticks`,
+            `Total: ${summary}`,
             '',
             order.notes ? `Your notes: ${order.notes}` : '',
             `Order ID: ${orderId}`,

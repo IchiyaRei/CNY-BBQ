@@ -39,3 +39,14 @@ export async function listRecords() {
   const data = await callSheet({ action: 'list' });
   return data.rows || [];
 }
+
+// ---- Order limits (the "Limits" tab) ----
+// limits: { itemId: number }. Items left out use the starting limits in src/data/menu.js.
+export async function getLimitsFromSheet() {
+  const data = await callSheet({ action: 'getLimits' });
+  return data.limits || {};
+}
+
+export async function saveLimitsToSheet(limits, names) {
+  await callSheet({ action: 'setLimits', limits, names });
+}

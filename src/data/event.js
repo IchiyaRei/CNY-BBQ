@@ -2,13 +2,13 @@
 export const EVENT = {
   title: 'CNY BBQ Gathering',
   chineseTitle: '新春烧烤聚会',
-  tagline: 'Yakitori and 烧烤 skewers, fresh off the grill',
-  date: 'CNY Day 2 (TBC)',
-  time: 'Lunch',
-  venue: 'Blk 721 Woodlands Circle, Singapore 730721',
+  tagline: 'Yakitori and kao chuan skewers, fresh off the grill',
+  date: 'Date to be confirmed',
+  time: 'Time to be confirmed',
+  venue: 'Venue to be confirmed',
   host: 'Johan',
   contactEmail: 'johanyongg@gmail.com',
   orderNote:
-    'Order the skewers you would like and we will grill them fresh on the day. ' +
-    'You can place more than one order. Mention anything we should know (special request, eg: no spice) in the notes.',
+    'Pick the skewers and drinks you would like and we will have them ready on the day. ' +
+    'You can place more than one order. Mention anything we should know (allergies, no spice) in the notes.',
 };
